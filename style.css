@@ -38,7 +38,8 @@ body {
     --line: #a89dc4; /* light on the dark page */
     display: flex;
     flex-direction: column-reverse;
-    gap: calc(var(--pip) * .27);
+    justify-content: space-between;
+    height: calc(var(--cell-size) * 15); /* as tall as the cells in sight */
     background: linear-gradient(var(--line), var(--line)) center / 3px 100% no-repeat;
     counter-reset: level;
 }
@@ -85,6 +86,8 @@ body {
     overscroll-behavior: contain;
     scrollbar-width: none;
     touch-action: pan-x pan-y; /* pinch is handled in board.js */
+    -webkit-user-select: none;
+    user-select: none; /* the mouse drags the board, it does not select */
 }
 
 .board {
@@ -317,6 +320,9 @@ body {
         --pip: 44px;
         --line: #5b4f79; /* dark on the light cells */
         flex-direction: row;
+        width: calc(100vw - 40px);
+        width: calc(round(down, 100vw - 12px, 44px) - 16px); /* the cells in sight, 8px free on each side */
+        height: auto;
         background-size: 100% 3px;
     }
 }

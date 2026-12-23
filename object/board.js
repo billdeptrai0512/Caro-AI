@@ -50,6 +50,7 @@ export class Board {
         this.isWaiting = false // the bot has not replied yet
         this.board.addEventListener('click', ({ target }) => target.matches('.cell') && this.handleClick(target))
         this.enableZoom()
+        this.enableDrag()
         matchMedia('(orientation: portrait)').addEventListener('change', () => { // phone was rotated
             this.show(document.querySelector('.highlight') ?? this.middle)
         })
@@ -124,6 +125,36 @@ export class Board {
             lastDistance = distance
 
         }, { passive: false })
+
+    }
+
+    // the mouse drags the board; fingers already do, by scrolling
+    enableDrag() {
+
+        const { view } = this
+        let last, isDragging
+
+        view.addEventListener('pointerdown', (e) => {
+            last = e
+            isDragging = false
+        })
+
+        view.addEventListener('pointermove', (e) => {
+
+            if (e.pointerType !== 'mouse' || e.buttons !== 1 || !last) return
+
+            // a hand that shakes a little still plays a move
+            if (!isDragging && Math.hypot(e.clientX - last.clientX, e.clientY - last.clientY) < 5) return
+
+            isDragging = true
+            view.setPointerCapture(e.pointerId) // keeps going outside the frame
+            view.scrollBy(last.clientX - e.clientX, last.clientY - e.clientY)
+            last = e
+
+        })
+
+        // letting go is not a move
+        view.addEventListener('click', e => isDragging && e.stopPropagation(), true)
 
     }
 
