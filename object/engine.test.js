@@ -24,5 +24,7 @@ expect('blocks a split three', { 7: '....xx.x', 9: '....o' }, '7,3', '7,6', '7,8
 expect('a five blocked on both ends does not win', { 7: '..xoo.oox', 9: '...oooo' }, '9,2', '9,7')
 expect('ignores a dead four', { 7: '..oxx.xxo', 9: '.....xxxx' }, '9,4', '9,9')
 expect('makes an open four', { 7: '.....ooo', 9: '....xxx' }, '7,4', '7,8')
+// a closed three and an open two that meet in 7,6: a mark there would make a four and an open three
+expect('breaks a set up before it is complete', { 7: '..oxxx', 8: '.....oxo', 9: '....o.x' }, '7,6', '7,7', '6,6', '10,6', '5,6')
 play({})
 console.log('ok')

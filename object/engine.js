@@ -8,7 +8,33 @@ const OPEN_FOUR = 6 // wins next turn, whatever the opponent plays
 const FOUR = 5      // the opponent must answer
 // 4: open three (threatens an open four), 3: closed three, 2: open two, 1: closed two, 0: nothing
 
-const POSITION = [0, 1, 4, 5, 18, 24, 80, 0]            // value of a position, per rank
+// What a set up is worth, fitted on 5,000 self-played games: 100 points multiply the odds of winning by e.
+// LINE: one line, by rank. CROSS: two lines meeting in the same cell, by rank * 8 + rank.
+// The same shape is worth more to the side about to move, so there is one table for each.
+const LINE_TO_MOVE = [0, 2, -1, 7, 17, 33, 0, 0]
+const LINE_WAITING = [0, -1, 1, -7, -13, -31, -79, 0]
+const CROSS_TO_MOVE = [
+       0,    0,    0,    0,    0,    0,    0,    0,
+       0,   -2,    2,   -2,    0,    1,    0,    0,
+       0,    2,    5,    7,    8,   37,    0,    0,
+       0,   -2,    7,    7,    8,   34,    0,    0,
+       0,    0,    8,    8,   16,  337,    0,    0,
+       0,    1,   37,   34,  337,  557,    0,    0,
+       0,    0,    0,    0,    0,    0,    0,    0,
+       0,    0,    0,    0,    0,    0,    0,    0,
+]
+const CROSS_WAITING = [
+       0,    0,    0,    0,    0,    0,    0,    0,
+       0,    0,   -2,    0,    2,   -4,   -9,    0,
+       0,   -2,   -4,   -5,  -11,  -30,  -42,    0,
+       0,    0,   -5,   -1,    0,  -19,    7,    0,
+       0,    2,  -11,    0,   -5,  -88,   17,    0,
+       0,   -4,  -30,  -19,  -88,   17,  102,    0,
+       0,   -9,  -42,    7,   17,  102,  170,    0,
+       0,    0,    0,    0,    0,    0,    0,    0,
+]
+const TO_MOVE = 32 // being the one to move
+
 const ORDER = [0, 1, 6, 8, 40, 50, 1000, 100000]        // which moves to look at first
 const WIN = 1e6
 const SURE = WIN - 1000                                  // above this, somebody wins by force
@@ -70,21 +96,24 @@ function rankLine(line, marks, depth) {
     return Math.max(0, best - 2)
 }
 
-const rankCache = new Uint8Array(1 << 20) // rank + 1 of each line already seen
+const rankCache = new Uint8Array(1 << 20) // ranks of each line already seen: 1 + side 1's + 8 * side 2's... 0 if new
 const line = new Uint8Array(11)
 
 function getRank(key) {
-    if (!rankCache[key]) {
-        let marks = 1
-        for (let i = 0, k = key; i < 11; i++) {
-            if (i === 5) { line[i] = OWN; continue }
-            line[i] = k & 3
-            if (line[i] === OWN) marks++
-            k >>= 2
-        }
-        rankCache[key] = (marks > 1 ? rankLine(line, marks, 2) : 0) + 1
+    let marks = 1
+    for (let i = 0; i < 11; i++) {
+        if (i === 5) { line[i] = OWN; continue }
+        line[i] = key & 3
+        if (line[i] === OWN) marks++
+        key >>= 2
     }
-    return rankCache[key] - 1
+    return marks > 1 ? rankLine(line, marks, 2) : 0
+}
+
+// the ranks of both sides in one number: side 1 + 8 * side 2
+function getRanks(key) {
+    const swapped = (key & 0x55555) << 1 | key >> 1 & 0x55555 // swap 1 and 2: the line seen by side 2
+    return (rankCache[key] = getRank(key) + 8 * getRank(swapped) + 1) - 1
 }
 
 // ---- position ----
@@ -92,18 +121,24 @@ function getRank(key) {
 const board = new Uint8Array(WIDTH * WIDTH).fill(WALL)
 const ranks = [null, new Uint8Array(board.length * 4), new Uint8Array(board.length * 4)] // by side, then cell * 4 + direction
 const count = [null, new Int32Array(8), new Int32Array(8)]                               // how many of each rank
-const value = [0, 0, 0]
+const toMove = [0, 0, 0], waiting = [0, 0, 0] // how good each side's shapes are if it moves now, or waits
 const random = () => Math.random() * 2 ** 32 | 0
 const hashKeys = Array.from({ length: 3 }, () => Array.from(board, () => [random(), random()]))
 let hash = 0, check = 0
+const changes = [] // old ranks, so taking a mark back is cheap
 
 function setRank(side, index, rank) {
-    const old = ranks[side][index]
-    if (old === rank) return
-    ranks[side][index] = rank
+    const own = ranks[side], old = own[index], first = index & ~3
+    own[index] = rank
     count[side][old]--
     count[side][rank]++
-    value[side] += POSITION[rank] - POSITION[old]
+    toMove[side] += LINE_TO_MOVE[rank] - LINE_TO_MOVE[old]
+    waiting[side] += LINE_WAITING[rank] - LINE_WAITING[old]
+    for (let i = first; i < first + 4; i++) {
+        if (i === index) continue
+        toMove[side] += CROSS_TO_MOVE[rank * 8 + own[i]] - CROSS_TO_MOVE[old * 8 + own[i]]
+        waiting[side] += CROSS_WAITING[rank * 8 + own[i]] - CROSS_WAITING[old * 8 + own[i]]
+    }
 }
 
 // refresh the cells of one line that can see this cell
@@ -118,26 +153,31 @@ function updateLine(cell, direction) {
     for (let i = 5; i >= -5; i--) around = around << 2 | board[from + i * step]
 
     for (let at = from; ; at += step) {
-        let rank1 = 0, rank2 = 0
+        let both = 0
         if (board[at] === EMPTY) {
             const key = around & 0x3FF | around >> 12 << 10 // without the middle cell
-            rank1 = getRank(key)
-            rank2 = getRank((key & 0x55555) << 1 | key >> 1 & 0x55555) // swap 1 and 2: the line seen by side 2
+            both = rankCache[key] ? rankCache[key] - 1 : getRanks(key)
         }
-        setRank(1, at * 4 + direction, rank1)
-        setRank(2, at * 4 + direction, rank2)
+        const index = at * 4 + direction, rank1 = both & 7, rank2 = both >> 3
+        if (ranks[1][index] !== rank1) { changes.push(index << 4 | 8 | ranks[1][index]); setRank(1, index, rank1) }
+        if (ranks[2][index] !== rank2) { changes.push(index << 4 | ranks[2][index]); setRank(2, index, rank2) }
         if (at === to) break
         around = around >> 2 | board[at + 6 * step] << 20
     }
 }
 
-// mark = EMPTY takes the mark back
+// mark = EMPTY takes the last mark back
 function put(cell, mark) {
     const [h, c] = hashKeys[mark || board[cell]][cell]
     hash ^= h
     check ^= c
     board[cell] = mark
-    for (let d = 0; d < 4; d++) updateLine(cell, d)
+    if (mark) {
+        changes.push(-1)
+        for (let d = 0; d < 4; d++) updateLine(cell, d)
+    } else {
+        for (let old; (old = changes.pop()) >= 0;) setRank(old & 8 ? 1 : 2, old >> 4, old & 7)
+    }
 }
 
 function load(cells) {
@@ -145,9 +185,9 @@ function load(cells) {
     for (const side of [1, 2]) {
         ranks[side].fill(0)
         count[side].fill(0)
-        value[side] = 0
+        toMove[side] = waiting[side] = 0
     }
-    hash = check = 0
+    hash = check = changes.length = 0
     cells.forEach((mark, i) => { if (mark) put(CELLS[i], mark) })
 }
 
@@ -173,24 +213,31 @@ function getMoves(side, limit) {
 
 // every move that leaves the opponent without a five
 function getBlocks(side) {
-    const other = 3 - side, blocks = new Set()
-    for (const cell of CELLS) {
-        for (let d = 0; d < 4; d++) {
-            if (ranks[other][cell * 4 + d] !== FIVE) continue
-            blocks.add(cell)
-            for (const step of [STEPS[d], -STEPS[d]]) { // or make the five blocked on both ends
-                let end = cell + step
-                while (board[end] === other) end += step
-                if (board[end] === EMPTY) blocks.add(end)
-            }
-        }
+    const other = 3 - side, fives = ranks[other], blocks = new Set()
+    for (let i = fives.indexOf(FIVE); i >= 0; i = fives.indexOf(FIVE, i + 1)) {
+        const cell = i >> 2, step = STEPS[i & 3]
+        blocks.add(cell)
+        // or make the five blocked on both ends
+        let start = cell - step, end = cell + step
+        while (board[start] === other) start -= step
+        while (board[end] === other) end += step
+        if (board[start] === EMPTY && board[end] === side) blocks.add(start)
+        if (board[end] === EMPTY && board[start] === side) blocks.add(end)
     }
+    if (blocks.size === 1) return [...blocks]
     return [...blocks].filter(cell => {
         put(cell, side)
         const isSafe = !count[other][FIVE]
         put(cell, EMPTY)
         return isSafe
     })
+}
+
+// the only moves that stop an open four from coming: break its line, or play a four first
+function getAnswers(side) {
+    const threat = ranks[3 - side].indexOf(OPEN_FOUR), step = STEPS[threat & 3], line = new Set()
+    for (let i = -5; i <= 5; i++) line.add((threat >> 2) + i * step)
+    return getMoves(side, 225).filter(cell => line.has(cell) || hasRank(side, cell, FOUR))
 }
 
 // ---- search ----
@@ -245,7 +292,7 @@ function search(side, depth, alpha, beta, ply) {
     const isForced = count[other][FIVE] > 0
     if (!isForced) {
         if (count[side][OPEN_FOUR]) return WIN - ply - 2
-        if (depth <= 0) return winsByFours(side, 6) ? WIN - ply - 4 : value[side] * 1.2 - value[other] | 0
+        if (depth <= 0) return winsByFours(side, 6) ? WIN - ply - 4 : toMove[side] + waiting[other] + TO_MOVE
     }
 
     const slot = (hash ^ side) & TABLE - 1
@@ -255,7 +302,7 @@ function search(side, depth, alpha, beta, ply) {
         if (bound === EXACT || bound === AT_LEAST && score >= beta || bound === AT_MOST && score <= alpha) return score
     }
 
-    const moves = isForced ? getBlocks(side) : getMoves(side, 14)
+    const moves = isForced ? getBlocks(side) : count[other][OPEN_FOUR] ? getAnswers(side) : getMoves(side, 14)
     if (!moves.length) return isForced ? ply + 1 - WIN : 0
     if (isKnown && moves.includes(table.move[slot])) moves.unshift(table.move[slot])
 
@@ -296,7 +343,7 @@ export function findBestMove(cells, timeLimit = 1000) {
     if (five) return CELLS.indexOf(five)
 
     let moves = count[3 - side][FIVE] ? getBlocks(side) : []
-    if (!moves.length) moves = getMoves(side, 30)
+    if (!moves.length) moves = count[3 - side][OPEN_FOUR] && !count[side][OPEN_FOUR] ? getAnswers(side) : getMoves(side, 30)
     let best = moves[0]
 
     try {
