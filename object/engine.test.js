@@ -1,7 +1,7 @@
 // node object/engine.test.js
 import assert from 'node:assert'
 import { findBestMove } from './engine.js'
-import { findFive } from './rules.js'
+import { SIZE, findFive } from './rules.js'
 
 // 11 cells, the new mark in the middle: x is its owner, o the opponent, # the wall
 const five = line => findFive([...line].map(mark => '.xo#'.indexOf(mark)))
@@ -14,12 +14,12 @@ assert.equal(five('..oxxxxxo..'), null, 'two blocked ends do not')
 assert.deepEqual(five('##oxxxxx###'), [3, 7], 'the board edge is not a block')
 
 // each row is drawn from the left, the rest of the board is empty: x is the player, o is the bot
-function play(rows, height = 15) {
-    const cells = Array(height * 15).fill(0)
-    for (const [r, row] of Object.entries(rows)) [...row].forEach((mark, c) => { cells[r * 15 + c] = '.xo'.indexOf(mark) })
+function play(rows) {
+    const cells = Array(SIZE * SIZE).fill(0)
+    for (const [r, row] of Object.entries(rows)) [...row].forEach((mark, c) => { cells[r * SIZE + c] = '.xo'.indexOf(mark) })
     const move = findBestMove(cells)
     assert.equal(cells[move], 0, 'plays on an empty cell')
-    return [Math.floor(move / 15), move % 15].join()
+    return [Math.floor(move / SIZE), move % SIZE].join()
 }
 function expect(name, rows, ...moves) {
     const move = play(rows)
@@ -38,22 +38,24 @@ expect('makes an open four', { 7: '.....ooo', 9: '....xxx' }, '7,4', '7,8')
 // a closed three and an open two that meet in 7,6: a mark there would make a four and an open three
 expect('breaks a set up before it is complete', { 7: '..oxxx', 8: '.....oxo', 9: '....o.x' }, '7,6', '7,7', '6,6', '10,6', '5,6')
 play({})
-// the tall board of upright phones: the last rows are in play too
-assert.ok(['19,2', '19,7'].includes(play({ 19: '...oooo' }, 20)), 'wins on the last row')
-assert.equal(play({ 15: '.......o', 16: '.......o', 17: '.......o', 18: '.......o', 14: '.......x' }, 20), '19,7', 'wins down to the last row')
+// the edges are in play too
+assert.ok(['39,2', '39,7'].includes(play({ 39: '...oooo' })), 'wins on the last row')
+assert.equal(play({ 35: '.......o', 36: '.......o', 37: '.......o', 38: '.......o', 34: '.......x' }), '39,7', 'wins down to the last row')
+assert.ok(['20,34', '20,39'].includes(play({ 20: '.'.repeat(35) + 'oooo' })), 'wins on the last column')
+
 // the easiest bot still takes a five and stops one
 for (let i = 0; i < 20; i++) {
-    const cells = Array(225).fill(0)
-    cells.fill(1, 108, 112)
-    assert.ok([107, 112].includes(findBestMove(cells, 1)), 'level 1 blocks a four')
-    cells.fill(2, 138, 142)
-    assert.ok([137, 142].includes(findBestMove(cells, 1)), 'level 1 wins')
+    const cells = Array(SIZE * SIZE).fill(0)
+    cells.fill(1, 283, 287)
+    assert.ok([282, 287].includes(findBestMove(cells, 1)), 'level 1 blocks a four')
+    cells.fill(2, 363, 367)
+    assert.ok([362, 367].includes(findBestMove(cells, 1)), 'level 1 wins')
 }
 // and opens right next to the player
 for (let i = 0; i < 20; i++) {
-    const cells = Array(225).fill(0)
-    cells[112] = 1
+    const cells = Array(SIZE * SIZE).fill(0)
+    cells[287] = 1
     const move = findBestMove(cells, 1)
-    assert.ok(Math.abs(Math.floor(move / 15) - 7) <= 1 && Math.abs(move % 15 - 7) <= 1, 'level 1 answers next to the first mark')
+    assert.ok(Math.abs(Math.floor(move / SIZE) - 7) <= 1 && Math.abs(move % SIZE - 7) <= 1, 'level 1 answers next to the first mark')
 }
 console.log('ok')

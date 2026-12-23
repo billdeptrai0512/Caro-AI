@@ -2,7 +2,7 @@ import { Board, playSound } from "./board.js"
 import { showAd } from "./ad.js"
 import { AIPlayer } from "./player.js"
 import { TAUNTS } from "./taunts.js"
-import { EMPTY, OWN, OPPONENT, findFive } from "./rules.js"
+import { EMPTY, OWN, OPPONENT, SIZE, findFive } from "./rules.js"
 
 const DIRECTIONS = [
     [0, 1],  // Horizontal
@@ -11,12 +11,9 @@ const DIRECTIONS = [
     [1, 1]   // Diagonal down-right
 ]
 
-// upright screens get a taller board; it keeps its shape if the phone is rotated later
-const ROWS = matchMedia('(orientation: portrait)').matches ? 20 : 15
-const COLUMNS = 15
-
 const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
+const winningImage = document.getElementById('respect')
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
 const levelNumber = document.querySelector('#level .number')
@@ -25,32 +22,37 @@ const pips = document.querySelectorAll('.pips i')
 export class Game {
 
     isOver = false
-    level = 1 // the bot gets harder with each one
+    level = Math.min(pips.length, Math.max(1, localStorage.getItem('level') | 0)) // the bot gets harder with each one
     playerOne = { mark: 'x' }
     playerTwo = new AIPlayer('o')
 
     constructor() {
 
-        this.board = new Board(ROWS, COLUMNS, this)
-
-        this.cells = this.board.cells
+        this.board = new Board(this)
 
         winningButton.addEventListener('click', () => this.restart())
 
         // an ad, then the lost level again; level 1 is free, so newcomers are not scared off
         losingButton.addEventListener('click', async () => {
             if (this.level > 1) await showAd()
+            localStorage.removeItem('lost')
             this.restart()
         })
+
+        this.restart()
+
+        // a refresh does not skip the ad
+        if (localStorage.getItem('lost')) {
+            this.isOver = true
+            this.endGame(this.playerTwo.mark)
+        }
 
     }
 
     restart() {
 
-        // only the levels won so far keep their cup
-        pips.forEach((pip, i) => {
-            if (i >= this.level - 1) pip.className = i === this.level - 1 ? 'now' : ''
-        })
+        // the levels won so far show their thumb
+        pips.forEach((pip, i) => pip.className = i < this.level - 1 ? 'x' : i === this.level - 1 ? 'now' : '')
 
         levelNumber.textContent = this.level
 
@@ -60,7 +62,7 @@ export class Game {
 
         this.isOver = false
 
-        this.board.createBoard(ROWS, COLUMNS);
+        this.board.createBoard()
 
         this.startGame()
 
@@ -69,19 +71,19 @@ export class Game {
     async playBot() {
 
         // the easy levels answer at once: a short pause makes it feel like somebody is thinking
-        const [[row, col]] = await Promise.all([
-            this.playerTwo.findBestMove(this.cells, this.level),
+        const [move] = await Promise.all([
+            this.playerTwo.findBestMove(this.board.cells, this.level),
             new Promise(resolve => setTimeout(resolve, 500))
         ])
 
-        const cell = this.cells[row][col]
+        const cell = this.board.cells[move]
 
         this.board.displayMove(cell, this.playerTwo.mark)
 
-        // when zoomed in, bring the bot's move into sight
+        // bring the bot's move into sight
         cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
 
-        this.checkWin(this.playerTwo.mark, row, col)
+        this.checkWin(this.playerTwo.mark, cell)
 
     }
 
@@ -94,7 +96,7 @@ export class Game {
 
         setTimeout(() => {
 
-            this.board.displayMove(this.cells[ROWS >> 1][COLUMNS >> 1], this.playerTwo.mark)
+            this.board.displayMove(this.board.middle, this.playerTwo.mark)
 
             this.board.isWaiting = false
 
@@ -104,11 +106,10 @@ export class Game {
 
     endGame(winner) {
 
-        // a draw: play the same level again
         let screen = winningScreen, button = winningButton
-        let title = 'Hoà rồi!', subtitle = 'Ngang cơ', label = 'Chơi lại', notes = [523, 523]
+        let title, subtitle, label, notes
 
-        if (winner) pips[this.level - 1].className = winner
+        pips[this.level - 1].className = winner
 
         if (winner === this.playerOne.mark) {
 
@@ -116,11 +117,13 @@ export class Game {
 
             title = isLast ? 'Phá đảo rồi!' : 'Ghê đó fen!'
             subtitle = isLast ? `Vượt hết ${pips.length} level` : 'Respect'
+            label = isLast ? 'Chơi lại' : 'Tiếp tục'
             notes = [523, 659, 784, 1047]
+            winningImage.src = `./image/${isLast ? 'cup' : 'respect'}.png`
             this.level = isLast ? 1 : this.level + 1
-            if (!isLast) label = 'Tiếp tục'
+            localStorage.setItem('level', this.level) // survives a refresh
 
-        } else if (winner === this.playerTwo.mark) {
+        } else {
 
             screen = losingScreen
             button = losingButton
@@ -143,34 +146,35 @@ export class Game {
         playSound(notes, .4, 1)
     }
 
-    checkWin(mark, row, col) {
+    checkWin(mark, cell) {
 
-        const line = this.getWinningLine(mark, row, col)
+        const line = this.getWinningLine(mark, this.board.cells.indexOf(cell))
 
-        if (!line && !this.board.isFull()) {
-            return mark === this.playerOne.mark ? this.playBot() : undefined
-        }
+        if (!line) return mark === this.playerOne.mark ? this.playBot() : undefined
 
         this.isOver = true
 
-        this.board.cancelCells()
+        if (mark === this.playerTwo.mark) localStorage.setItem('lost', true)
 
-        this.board.setZoom(1) // show the whole board
+        this.board.show(line[2])
 
-        if (line) this.board.highlightWinning(line)
+        this.board.highlightWinning(line)
 
-        setTimeout(() => this.endGame(line && mark), 1500)
+        setTimeout(() => this.endGame(mark), 1500)
 
     }
 
-    // the cells of the winning row through (row, col), or null
-    getWinningLine(mark, row, col) {
+    // the cells of the winning row through this one, or null
+    getWinningLine(mark, index) {
+
+        const row = Math.floor(index / SIZE), col = index % SIZE
+        const cellAt = (r, c) => c >= 0 && c < SIZE ? this.board.cells[r * SIZE + c] : undefined
 
         const toCode = cell => cell?.classList.contains(mark) ? OWN : cell?.matches('.x, .o') ? OPPONENT : EMPTY
 
         for (const [dRow, dCol] of DIRECTIONS) {
 
-            const cells = Array.from({ length: 11 }, (_, i) => this.cells[row + (i - 5) * dRow]?.[col + (i - 5) * dCol])
+            const cells = Array.from({ length: 11 }, (_, i) => cellAt(row + (i - 5) * dRow, col + (i - 5) * dCol))
             const five = findFive(cells.map(toCode))
 
             if (five) return cells.slice(five[0], five[1] + 1)

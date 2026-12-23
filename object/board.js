@@ -1,3 +1,5 @@
+import { SIZE } from './rules.js'
+
 let audio
 
 // phones can leave the sound stuck after a call or another app: start afresh when the player comes back
@@ -13,7 +15,9 @@ document.addEventListener('visibilitychange', () => {
 // notes one after the other; by default each one drops an octave, like a wooden "tock"
 export async function playSound(notes, length = .1, drop = 2) {
 
-    audio ??= new AudioContext() // browsers only allow sound after a first tap
+    if (navigator.userActivation?.hasBeenActive === false) return // browsers only allow sound after a first tap
+
+    audio ??= new AudioContext()
     await audio.resume() // it needs a moment to start, and phones pause it in the background
 
     notes.forEach((pitch, i) => {
@@ -35,24 +39,36 @@ export async function playSound(notes, length = .1, drop = 2) {
 
 }
 
+const MIN_ZOOM = .5, MAX_ZOOM = 2
+
 export class Board {
-    constructor(row, column, game) {
-        this.cells = []
-        this.createBoard(row, column)
+    constructor(game) {
+        this.board = document.getElementById('board')
+        this.view = this.board.parentElement // the window onto the board
+        this.zoom = 1
         this.game = game
         this.isWaiting = false // the bot has not replied yet
-        this.enablePinch()
-        matchMedia('(orientation: portrait)').addEventListener('change', () => this.setZoom(1)) // phone was rotated
+        this.board.addEventListener('click', ({ target }) => target.matches('.cell') && this.handleClick(target))
+        this.enableZoom()
+        matchMedia('(orientation: portrait)').addEventListener('change', () => { // phone was rotated
+            this.show(document.querySelector('.highlight') ?? this.middle)
+        })
     }
 
-    // zoom 1 = the whole board fits; the point (x, y) of the screen stays in place
+    get middle() {
+        return this.cells[SIZE * (SIZE + 1) / 2]
+    }
+
+    // the point (x, y) of the screen stays in place
     setZoom(zoom, x = innerWidth / 2, y = innerHeight / 2) {
 
-        const board = document.getElementById('board')
-        const view = board.parentElement
+        const { board, view } = this
         const before = board.getBoundingClientRect()
 
-        this.zoom = Math.min(3, Math.max(1, zoom))
+        // never so small that the board leaves a gap in the window
+        const fit = Math.max(view.clientWidth, view.clientHeight) / before.width * this.zoom
+
+        this.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fit, zoom))
 
         board.style.setProperty('--zoom', this.zoom)
 
@@ -63,11 +79,32 @@ export class Board {
 
     }
 
-    // two fingers zoom; one finger pans, which is the browser's own scrolling
-    enablePinch() {
+    // back to the normal size with this cell in the middle, and only whole cells in sight
+    show(cell) {
 
-        const view = document.getElementById('board').parentElement
+        this.setZoom(1)
+
+        const index = this.cells.indexOf(cell)
+        const size = cell.getBoundingClientRect().width
+
+        this.view.scrollLeft = (index % SIZE - (Math.round(this.view.clientWidth / size) >> 1)) * size
+        this.view.scrollTop = (Math.floor(index / SIZE) - (Math.round(this.view.clientHeight / size) >> 1)) * size
+
+    }
+
+    // two fingers or the mouse wheel zoom; one finger pans, which is the browser's own scrolling
+    enableZoom() {
+
+        const { view } = this
         let lastDistance = 0
+
+        view.addEventListener('wheel', (e) => {
+
+            e.preventDefault()
+
+            this.setZoom(this.zoom * Math.exp(-e.deltaY / 500), e.clientX, e.clientY)
+
+        }, { passive: false })
 
         view.addEventListener('touchstart', () => lastDistance = 0, { passive: true })
 
@@ -90,54 +127,11 @@ export class Board {
 
     }
 
-    createBoard(row, column) {
+    createBoard() {
 
-        const board = document.getElementById('board')
-
-        board.innerHTML = ''
-
-        document.documentElement.style.setProperty('--rows', row)
-
-        for (let r = 0; r < row; r++) {
-
-            this.cells[r] = []
-
-            for (let c = 0; c < column; c++) {
-
-                let cell = this.createCell(r, c)
-
-                this.cells[r][c] = cell
-
-                board.appendChild(cell);
-                
-            }
-        }
-
-        this.setZoom(1)
-
-    }
-
-    createCell(row, column) {
-        
-        let cell = document.createElement("div")
-
-        cell.classList.add("cell")
-
-        cell.addEventListener('click', () => this.handleClick(row, column))
-
-        return cell
-
-    }
-
-    cancelCells() {
-
-        this.cells.flat().forEach(cell => cell.style.cursor = 'not-allowed')
-
-    }
-
-    isFull() {
-
-        return this.cells.flat().every(cell => cell.matches('.x, .o'))
+        this.board.innerHTML = '<div class="cell"></div>'.repeat(SIZE * SIZE)
+        this.cells = [...this.board.children] // row after row
+        this.show(this.middle)
 
     }
 
@@ -163,9 +157,7 @@ export class Board {
 
     }
 
-    async handleClick(row, column) {
-
-        const cell = this.cells[row][column]
+    async handleClick(cell) {
 
         if (this.game.isOver || this.isWaiting || cell.matches('.x, .o')) return
 
@@ -175,7 +167,7 @@ export class Board {
 
         this.isWaiting = true
 
-        await this.game.checkWin(mark, row, column)
+        await this.game.checkWin(mark, cell)
 
         this.isWaiting = false
 

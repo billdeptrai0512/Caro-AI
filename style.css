@@ -15,61 +15,72 @@ body {
 }
 
 :root {
-    /* everything is sized in cells: board + status take 24 of them across, and the rows + 2 down */
-    --fit-size: min(50px, 100vw / 24, 100dvh / (var(--rows, 15) + 2));
+    /* everything is sized in cells: board + status take 24 of them across, and 17 down */
+    --fit-size: min(50px, 100vw / 24, 100dvh / 17);
     --cell-size: var(--fit-size);
 }
 
 .status {
     grid-area: status;
-    font-family: system-ui, sans-serif;
-    display: grid;
-    place-content: start center;
-    width: calc(var(--cell-size) * 5);
-    height: calc(var(--cell-size) * 16);
     margin-left: calc(var(--cell-size) * 1.5);
 }
 
-.label {
-    display: flex;
-    justify-content: center;
-    width: calc(var(--cell-size) * 5);
-    height: calc(var(--cell-size) * 1.5);
-    align-items: center;
-    font-size: calc(var(--cell-size) * .8);
-    font-weight: bold;
-    background-color: #D57C86;
-    color: #FFFFFF;
-    border-top-right-radius: 15px;
-    border-top-left-radius: 15px;
-}
-
+/* the badges show the level; the words stay for screen readers */
+.label,
 .number {
-    display: flex;
-    justify-content: center;
-    width: calc(var(--cell-size) * 5);
-    height: calc(var(--cell-size) * 4);
-    align-items: center;
-    font-size: calc(var(--cell-size) * 2.5);
-    font-weight: bold;
-    background-color: hsla(0, 100%, 90%, 0.15);
-    color: #FFFFFF;
-    border-bottom-right-radius: 15px;
-    border-bottom-left-radius: 15px;
+    position: absolute;
+    clip-path: inset(50%);
 }
 
-/* one badge per level, only on the slim bar of upright screens */
+/* one badge per level, on a line that climbs: its number, then a thumb when won, an O when lost; the last one wins the cup */
 .pips {
-    display: none;
+    --pip: calc(var(--cell-size) * 1.5);
+    --line: #a89dc4; /* light on the dark page */
+    display: flex;
+    flex-direction: column-reverse;
+    gap: calc(var(--pip) * .27);
+    background: linear-gradient(var(--line), var(--line)) center / 3px 100% no-repeat;
+    counter-reset: level;
 }
 
-/* the window onto the board: scrolls when the board is zoomed in */
+.pips i {
+    display: grid;
+    place-items: center;
+    width: var(--pip);
+    height: var(--pip);
+    border-radius: 50%;
+    background-color: #5b4f79; /* darker than a lost level */
+    color: #ffffffb3;
+    font: bold calc(var(--pip) * .55) system-ui, sans-serif;
+    box-shadow: 0 0 0 2px var(--line);
+    counter-increment: level;
+}
+
+.pips i::before { content: counter(level); }
+.pips .x::before { content: ''; }
+.pips .o::before { content: 'O'; }
+
+/* the colors of the winning and losing screens */
+.pips .x { background: #5b4f79 url('./image/respect.png') center / 75% no-repeat; }
+.pips .x:last-child { background-image: url('./image/cup.png'); background-size: 95%; }
+.pips .o { background-color: #6860a4; color: white; }
+
+/* the level being played */
+.pips .now {
+    background-color: #FFC42E;
+    color: #35294f;
+    box-shadow: 0 0 0 4px #ffc42e80;
+}
+
+/* the window onto the board; the board scrolls and zooms inside its frame */
 .board-view {
     grid-area: board;
-    display: flex;
-    max-width: calc(100vw - var(--cell-size) * 7.5);
-    max-height: 100dvh;
-    padding-bottom: 5px; /* board shadow */
+    width: calc(var(--cell-size) * 16);
+    height: calc(var(--cell-size) * 16);
+    border: calc(var(--cell-size) * .5) solid transparent;
+    border-radius: 15px;
+    background: linear-gradient(to bottom, #c9798a, #6960a4) border-box;
+    box-shadow: 1px 5px #473569;
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -79,14 +90,10 @@ body {
 .board {
     --cell-size: calc(var(--fit-size) * var(--zoom, 1));
     --mark-size: calc(var(--cell-size) * .9);
-    flex: none;
-    margin: auto;
-    padding: calc(var(--cell-size) * .5);
     display: grid;
-    grid-template-columns: repeat(15, auto);
-    background: linear-gradient(to bottom, #c9798a, #6960a4);
-    border-radius: 15px;
-    box-shadow: 1px 5px #473569;
+    grid-template-columns: repeat(40, max-content);
+    width: max-content;
+    background: repeating-conic-gradient(#cdcbe7 0 25%, #ecebf4 0 50%) 0 0 / calc(var(--cell-size) * 2) calc(var(--cell-size) * 2);
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -109,7 +116,6 @@ body {
     position: relative;
     cursor: pointer;
     scroll-margin: var(--cell-size);
-    background-color: #ecebf4;
 }
 
 .cell.x,
@@ -154,26 +160,6 @@ body {
     width: calc(var(--mark-size) * .7);
     height: calc(var(--mark-size) * .7);
     background-color: white;
-}
-
-.cell:first-child {
-    border-top-left-radius: 5px;
-}
-
-.cell:nth-child(15) {
-    border-top-right-radius: 5px;
-}
-
-.cell:nth-last-child(15) {
-    border-bottom-left-radius: 5px;
-}
-
-.cell:last-child {
-    border-bottom-right-radius: 5px;
-}
-
-.cell:nth-child(2n) {
-    background-color: #cdcbe7;
 }
 
 .ending-screen {
@@ -285,76 +271,52 @@ body {
     font-size: 20px;
 }
 
-/* Upright phones and tablets: a slim status bar, the board gets the rest of the screen */
+/* Upright phones and tablets: the board fills the screen, the levels float on top */
 @media (orientation: portrait) {
     :root {
-        --bar: 52px;
-        --fit-size: min(50px, 100vw / 15.5, (100dvh - var(--bar) - 5px) / (var(--rows, 20) + .5));
+        --fit-size: 44px; /* a comfortable tap */
     }
 
     body {
         height: 100dvh;
-        grid-template: "status" var(--bar) "board" minmax(0, 1fr) / 100%;
+        grid-template: "board" 100% / 100%;
         place-content: normal;
     }
 
+    /* the frame takes what whole cells leave over, so none is cut */
     .board-view {
-        width: 100%;
-        height: 100%;
-        max-width: none;
+        box-sizing: content-box;
+        width: calc(100vw - 24px); /* browsers older than 2024 stop here */
+        height: calc(100dvh - 29px); /* 5px: shadow */
+        border-width: 12px;
+        width: round(down, 100vw - 12px, 44px);
+        height: round(down, 100dvh - 17px, 44px);
+        border-width: calc(mod(100dvh - 17px, 44px) / 2 + 6px) calc(mod(100vw - 12px, 44px) / 2 + 6px);
+        margin-bottom: 5px;
     }
 
-    .board {
-        padding: calc(var(--cell-size) * .25);
+    .cell {
+        scroll-margin-top: 80px; /* not under the levels */
+    }
+
+    .ending-screen {
+        --cell-size: calc((100vw - 24px) / 15);
     }
 
     .status {
-        position: relative;
-        align-items: center;
-        width: auto;
-        height: auto;
-        margin-left: 0;
+        position: fixed;
+        top: 20px;
+        top: calc(mod(100dvh - 17px, 44px) / 2 + 14px); /* 8px below the frame */
+        z-index: 5;
+        margin: 0;
+        opacity: .75; /* marks below show through */
+        pointer-events: none; /* the cells below can still be played */
     }
 
-    /* the badges show the level; the words stay for screen readers */
-    #level .label,
-    #level .number {
-        position: absolute;
-        clip-path: inset(50%);
-    }
-
-    /* one badge per level, on a line: its number, then a cup when won, an O when lost */
     .pips {
-        display: flex;
-        gap: 16px;
-        background: linear-gradient(#75698f, #75698f) center / 100% 2px no-repeat;
-        counter-reset: level;
-    }
-
-    .pips i {
-        display: grid;
-        place-items: center;
-        width: 30px;
-        height: 30px;
-        border-radius: 50%;
-        background-color: #5b4f79; /* darker than a lost level */
-        color: #ffffffb3;
-        font: bold 15px system-ui, sans-serif;
-        counter-increment: level;
-    }
-
-    .pips i::before { content: counter(level); }
-    .pips .x::before { content: ''; }
-    .pips .o::before { content: 'O'; }
-
-    /* the colors of the winning and losing screens */
-    .pips .x { background: #5b4f79 url('./image/cup.png') center / 30px no-repeat; }
-    .pips .o { background-color: #6860a4; color: white; }
-
-    /* the level being played */
-    .pips .now {
-        background-color: #FFC42E;
-        color: #35294f;
-        box-shadow: 0 0 0 4px #ffc42e40;
+        --pip: 44px;
+        --line: #5b4f79; /* dark on the light cells */
+        flex-direction: row;
+        background-size: 100% 3px;
     }
 }

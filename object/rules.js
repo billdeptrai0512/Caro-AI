@@ -2,6 +2,8 @@
 
 export const EMPTY = 0, OWN = 1, OPPONENT = 2, WALL = 3
 
+export const SIZE = 40 // rows and columns of the board; the screen shows a part of it (style.css knows this number too)
+
 // line: 11 cells, the new mark in the middle. Returns the first and last index of the winning row, or null
 // five or more win, unless an opponent mark sits on both ends (the board edge is not a block)
 export function findFive(line) {

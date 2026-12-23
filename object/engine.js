@@ -3,7 +3,7 @@
 // For every empty cell, each side and each of the 4 directions, it remembers what
 // a mark there would make (RANK). Everything else is read from those ranks.
 
-import { EMPTY, OWN, OPPONENT, WALL, findFive } from './rules.js'
+import { EMPTY, OWN, OPPONENT, WALL, SIZE, findFive } from './rules.js'
 
 const FIVE = 7      // wins now
 const OPEN_FOUR = 6 // wins next turn, whatever the opponent plays
@@ -51,10 +51,9 @@ const ORDER = [0, 1, 6, 8, 40, 50, 1000, 100000]        // which moves to look a
 const WIN = 1e6
 const SURE = WIN - 1000                                  // above this, somebody wins by force
 
-const COLUMNS = 15, MAX_ROWS = 20                        // the number of rows comes with each board
-const PAD = 5, WIDTH = COLUMNS + 2 * PAD                 // walls around the board save bounds checks
+const PAD = 5, WIDTH = SIZE + 2 * PAD                    // walls around the board save bounds checks
 const STEPS = [1, WIDTH, WIDTH + 1, WIDTH - 1]
-let CELLS = []
+let CELLS = [] // the ones worth looking at
 
 // ---- ranks of a line of 11 cells, the new mark in the middle ----
 
@@ -121,7 +120,7 @@ function getRanks(key) {
 
 // ---- position ----
 
-const board = new Uint8Array(WIDTH * (MAX_ROWS + 2 * PAD))
+const board = new Uint8Array(WIDTH * WIDTH)
 const ranks = [null, new Uint8Array(board.length * 4), new Uint8Array(board.length * 4)] // by side, then cell * 4 + direction
 const count = [null, new Int32Array(8), new Int32Array(8)]                               // how many of each rank
 const toMove = [0, 0, 0], waiting = [0, 0, 0] // how good each side's shapes are if it moves now, or waits
@@ -184,16 +183,24 @@ function put(cell, mark) {
 }
 
 function load(cells) {
-    CELLS = cells.map((_, i) => (Math.floor(i / COLUMNS) + PAD) * WIDTH + i % COLUMNS + PAD)
+    const places = cells.map((_, i) => (Math.floor(i / SIZE) + PAD) * WIDTH + i % SIZE + PAD)
     board.fill(WALL)
-    for (const cell of CELLS) board[cell] = EMPTY
+    for (const cell of places) board[cell] = EMPTY
     for (const side of [1, 2]) {
         ranks[side].fill(0)
         count[side].fill(0)
         toMove[side] = waiting[side] = 0
     }
     hash = check = changes.length = 0
-    cells.forEach((mark, i) => { if (mark) put(CELLS[i], mark) })
+    cells.forEach((mark, i) => { if (mark) put(places[i], mark) })
+
+    // a mark further than 4 cells away has nothing to do with a cell
+    const near = new Set()
+    for (const cell of places) {
+        if (board[cell] === EMPTY) continue
+        for (let r = -4; r <= 4; r++) for (let c = -4; c <= 4; c++) near.add(cell + r * WIDTH + c)
+    }
+    CELLS = near.size ? places.filter(cell => near.has(cell)) : places
 }
 
 // ---- moves ----
@@ -338,16 +345,17 @@ function search(side, depth, alpha, beta, ply) {
     return best
 }
 
-// cells: 15 numbers per row, up to 20 rows: 0 empty, 1 and 2 the players. Returns the index of the cell player 2 picks.
+// cells: the board row after row: 0 empty, 1 and 2 the players. Returns the index of the cell player 2 picks.
 export function findBestMove(cells, level = LEVELS.length, timeLimit = 500) {
     const side = 2, { depth: maxDepth, slip } = LEVELS[level - 1]
     load(cells)
+    const toIndex = cell => (Math.floor(cell / WIDTH) - PAD) * SIZE + cell % WIDTH - PAD
     const marks = cells.filter(Boolean).length
     if (marks < 3) table.check.fill(0) // a new game: remember nothing of the last one, so a retry is as hard as the first try
     deadline = performance.now() + timeLimit
 
     const five = CELLS.find(cell => hasRank(side, cell, FIVE))
-    if (five) return CELLS.indexOf(five)
+    if (five) return toIndex(five)
 
     // the weaker levels stay close to the marks, and only start to slip after their first 4 moves: a random opening feels lifeless
     const isOpening = marks < 8
@@ -356,7 +364,7 @@ export function findBestMove(cells, level = LEVELS.length, timeLimit = 500) {
     // even when it slips, it never misses a five
     if (!count[3 - side][FIVE] && !isOpening && Math.random() < slip) {
         const decent = getMoves(side, 16).filter(isClose)
-        if (decent.length) return CELLS.indexOf(decent[Math.floor(Math.random() * decent.length)])
+        if (decent.length) return toIndex(decent[Math.floor(Math.random() * decent.length)])
     }
 
     let moves = count[3 - side][FIVE] ? getBlocks(side) : []
@@ -389,7 +397,7 @@ export function findBestMove(cells, level = LEVELS.length, timeLimit = 500) {
         if (error !== TIME_UP) throw error
     }
 
-    return CELLS.indexOf(best)
+    return toIndex(best)
 }
 
 // as a worker: a board and a level come in, a move goes out
