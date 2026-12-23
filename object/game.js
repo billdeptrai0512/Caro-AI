@@ -1,7 +1,7 @@
 import { Board, playSound } from "./board.js"
 import { showAd } from "./ad.js"
 import { AIPlayer } from "./player.js"
-import { TAUNTS } from "./taunts.js"
+import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, SIZE, findFive } from "./rules.js"
 
 const DIRECTIONS = [
@@ -11,13 +11,24 @@ const DIRECTIONS = [
     [1, 1]   // Diagonal down-right
 ]
 
+const pick = lines => lines[Math.floor(Math.random() * lines.length)]
+
 const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
-const winningImage = document.getElementById('respect')
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
 const levelNumber = document.querySelector('#level .number')
 const pips = document.querySelectorAll('.pips i')
+
+// the thumb and the confetti burst out above the banner, then take the place of the badge just won
+function celebrate(pip) {
+
+    const from = winningScreen.getBoundingClientRect(), to = pip.getBoundingClientRect()
+
+    pip.style.setProperty('--dx', `${from.x + from.width / 2 - to.x - to.width / 2}px`)
+    pip.style.setProperty('--dy', `${from.y - to.y - to.height * 2.1}px`)
+    pip.className = 'x won'
+}
 
 export class Game {
 
@@ -106,42 +117,38 @@ export class Game {
 
     endGame(winner) {
 
-        let screen = winningScreen, button = winningButton
-        let title, subtitle, label, notes
+        let screen = winningScreen
+        let title, label, notes
 
-        pips[this.level - 1].className = winner
+        const pip = pips[this.level - 1]
 
         if (winner === this.playerOne.mark) {
 
             const isLast = this.level === pips.length
 
-            title = isLast ? 'Phá đảo rồi!' : 'Ghê đó fen!'
-            subtitle = isLast ? `Vượt hết ${pips.length} level` : 'Respect'
+            title = pick(isLast ? FINAL_WINS : WINS)
             label = isLast ? 'Chơi lại' : 'Tiếp tục'
             notes = [523, 659, 784, 1047]
-            winningImage.src = `./image/${isLast ? 'cup' : 'respect'}.png`
             this.level = isLast ? 1 : this.level + 1
             localStorage.setItem('level', this.level) // survives a refresh
 
         } else {
 
             screen = losingScreen
-            button = losingButton
-            title = TAUNTS[Math.floor(Math.random() * TAUNTS.length)]
+            title = pick(TAUNTS[this.level - 1])
             label = 'Thử lại'
             notes = [392, 330, 262]
+            pip.className = 'o'
 
         }
 
-        const [titleElement, subtitleElement] = screen.querySelectorAll('.winning-message > div, .losing-message > div')
+        screen.querySelector('div').textContent = title
 
-        titleElement.textContent = title
-
-        if (subtitleElement) subtitleElement.textContent = subtitle // the losing banner has one line
-
-        button.textContent = label
+        screen.querySelector('button').textContent = label
 
         screen.classList.add('show')
+
+        if (screen === winningScreen) celebrate(pip)
 
         playSound(notes, .4, 1)
     }
