@@ -4,29 +4,8 @@ const phone = matchMedia('(pointer: coarse) and (orientation: portrait) and (max
 
 let audio
 
-const muteButton = document.getElementById('mute')
-
-// remembered for the next visit
-function setMuted(isMuted) {
-
-    localStorage.setItem('muted', isMuted)
-
-    muteButton.setAttribute('aria-pressed', isMuted)
-
-    muteButton.textContent = isMuted ? '🔇' : '🔊'
-
-}
-
-const isMuted = () => localStorage.getItem('muted') === 'true'
-
-setMuted(isMuted())
-
-muteButton.addEventListener('click', () => setMuted(!isMuted()))
-
 // notes one after the other; by default each one drops an octave, like a wooden "tock"
 export async function playSound(notes, length = .1, drop = 2) {
-
-    if (isMuted()) return
 
     audio ??= new AudioContext() // browsers only allow sound after a first tap
     await audio.resume() // it needs a moment to start, and phones pause it in the background

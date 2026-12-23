@@ -84,22 +84,6 @@ body {
     transform: translate(calc(var(--cell-size) * .64), calc(var(--cell-size) * .64));
 }
 
-/* in the corner of the screen */
-#mute {
-    position: fixed;
-    top: 0;
-    right: 0;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: none;
-    background: none;
-    font-size: clamp(16px, calc(var(--cell-size) * .6), 24px);
-    cursor: pointer;
-}
-
 /* one dot per round, only on the slim bar of upright screens */
 .pips {
     display: none;
@@ -414,15 +398,5 @@ body {
         background-color: #FFC42E;
         color: #35294f;
         box-shadow: 0 0 0 4px #ffc42e40;
-    }
-
-    /* at the end of the bar */
-    #mute {
-        position: absolute;
-        top: 50%;
-        right: 0;
-        transform: translateY(-50%);
-        font-size: 18px;
-        opacity: .7;
     }
 }
