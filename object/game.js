@@ -1,5 +1,5 @@
 import { Board, playSound } from "./board.js"
-import { showAd } from "./ad.js"
+import { preloadAd, showAd } from "./break.js"
 import { AIPlayer } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, SIZE, findFive } from "./rules.js"
@@ -98,7 +98,7 @@ export class Game {
 
     }
 
-    // the player opens levels 1, 3 and 5, the bot the others
+    // the player opens levels 1 and 3, the bot level 2
     startGame() {
 
         if (this.level % 2) return
@@ -139,6 +139,7 @@ export class Game {
             label = 'Thử lại'
             notes = [392, 330, 262]
             pip.className = 'o'
+            if (this.level > 1) preloadAd()
 
         }
 
@@ -165,9 +166,7 @@ export class Game {
 
         this.board.show(line[2])
 
-        this.board.highlightWinning(line)
-
-        setTimeout(() => this.endGame(mark), 1500)
+        this.board.highlightWinning(line).then(() => this.endGame(mark))
 
     }
 

@@ -58,20 +58,15 @@ export const TAUNTS = [
         'Bot chưa bung sức',
         'Bỏ cuộc sớm thế?',
         'Gỡ lại cho đỡ quê',
-    ],
-    [
         'Hết dễ rồi nha fen',
         'Nửa đường gãy gánh',
         'Tưởng dễ ăn hả?',
-        'Đi trước mà vẫn thua?',
         'Chặn một, hở một',
         'Bot tính trước rồi',
         'Tới đây hết phép à?',
         'Bot vào guồng rồi đó',
         'Cay chưa? Gỡ đi!',
         'Phục thù không fen?',
-    ],
-    [
         'Trùm còn chưa ra mặt',
         'Suýt được gặp trùm',
         'Bot hết nhường rồi',
@@ -94,5 +89,6 @@ export const TAUNTS = [
         'Trùm cũng run rồi đó',
         'Gục ngay cửa cuối!',
         'Thắng ván này để đời',
+        'Đi trước mà vẫn thua?',
     ],
 ]

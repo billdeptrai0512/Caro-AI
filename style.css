@@ -311,28 +311,34 @@ body {
     text-shadow: none;
 }
 
-#ad {
-    width: min(90vw, 360px);
-    padding: 16px;
+/* the video ad takes the whole screen: an upright video on phones, a wide one on desktop */
+#break {
+    width: 100vw;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    padding: 0;
     border: none;
-    border-radius: 15px;
-    background: #35294f;
+    background: #17121f;
     color: white;
     font-family: system-ui, sans-serif;
-    text-align: center;
 }
 
-#ad::backdrop {
-    background: #000c;
+#break video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 
-.ad-box {
-    display: grid;
-    place-items: center;
-    height: min(45dvh, 280px);
-    border-radius: 10px;
-    background: #5b4f79;
-    font-size: 20px;
+#break p {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+    padding: 6px 14px;
+    border-radius: 99px;
+    background: #000a;
 }
 
 /* Upright phones and tablets: the board fills the screen, the levels float on top */

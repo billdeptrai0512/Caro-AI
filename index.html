@@ -20,16 +20,19 @@
         <div></div>
         <button class="restartButton" id="losingButton"></button>
     </div>
-    <dialog id="ad" aria-label="Quảng cáo">
-        <div class="ad-box">Quảng cáo</div>
-        <p>Tiếp tục sau <b></b>s</p>
+    <dialog id="break" aria-label="Quảng cáo">
+        <video muted playsinline preload="none">
+            <source src="./video/doc.mp4" type="video/mp4" media="(orientation: portrait)">
+            <source src="./video/ngang.mp4" type="video/mp4">
+        </video>
+        <p>Quảng cáo <b></b></p>
     </dialog>
     <div class="status" id="level">
         <div class="label">
             LEVEL
         </div>
         <div class="number"></div>
-        <div class="pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="pips" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
 </body>
 <script type="module" src="script.js"></script>

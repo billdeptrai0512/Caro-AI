@@ -176,15 +176,22 @@ export class Board {
 
     }
 
-    highlightWinning(array) {
+    // counts the marks one by one, then resolves
+    async highlightWinning(cells) {
 
-        array.forEach((cell, i) => setTimeout(() => {
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+        for (const [i, cell] of cells.entries()) {
+
+            await sleep(700)
 
             cell.classList.add('highlight')
 
             playSound([500 + 100 * i]) // climbs with every mark
 
-        }, 200 * (i + 1)))
+        }
+
+        await sleep(500)
 
     }
 
