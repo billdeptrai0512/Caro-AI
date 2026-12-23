@@ -43,7 +43,7 @@ const LEVELS = [
     { depth: 1, slip: .4 },
     { depth: 1, slip: .25 },
     { depth: 2, slip: .05 },
-    { depth: 4, slip: .03 }, // the boss can still slip: without any hope people stop trying
+    { depth: 20, slip: 0 }, // the boss is not meant to be beaten: its very best, and it opens
 ]
 
 export const LAST_LEVEL = LEVELS.length
@@ -347,9 +347,8 @@ function search(side, depth, alpha, beta, ply) {
 }
 
 // cells: the board row after row: 0 empty, 1 and 2 the players. Returns the index of the cell player 2 picks.
-// without a level it plays its very best
-export function findBestMove(cells, level) {
-    const side = 2, { depth: maxDepth, slip } = LEVELS[level - 1] ?? { depth: 20, slip: 0 }
+export function findBestMove(cells, level = LEVELS.length) {
+    const side = 2, { depth: maxDepth, slip } = LEVELS[level - 1]
     load(cells)
     const toIndex = cell => (Math.floor(cell / WIDTH) - PAD) * SIZE + cell % WIDTH - PAD
     const marks = cells.filter(Boolean).length
