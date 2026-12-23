@@ -2,35 +2,18 @@ import { Board } from "./object/board.js"
 import { Player, AIPlayer } from "./object/player.js"
 import { Game } from "./object/game.js"
 
+const game = new Game()
 
-const startGame = (() => {
+const board = new Board(15, 15, game)
 
-    const game = new Game()
+const playerOne = new Player("x");
 
-    const board = new Board(15, 15, game)
+const playerTwo = new AIPlayer("o");
 
-    const playerOne = new Player("Bill" , "x");
+// -----------------------------
 
-    const playerTwo = new AIPlayer("Diu Anh", "o");
+game.setBoard(board)
 
-    // -----------------------------
+game.setPlayer(playerOne, playerTwo)
 
-    game.setBoard(board)
-
-    game.setPlayer(playerOne, playerTwo)
-
-    game.getWinningItem()
-
-    playerTwo.getGame(game)
-    
-
-})()
-
-
-
-
-
-
-
-
-
+game.getWinningItem()

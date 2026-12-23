@@ -163,9 +163,6 @@ export class Board {
 
         this.isWaiting = true
 
-        // let the browser paint the player's mark before the bot starts thinking
-        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))
-
         await this.game.checkWin(mark, cell)
 
         this.isWaiting = false

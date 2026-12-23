@@ -1,0 +1,28 @@
+// node object/engine.test.js
+import assert from 'node:assert'
+import { findBestMove } from './engine.js'
+
+// each row is drawn from the left, the rest of the board is empty: x is the player, o is the bot
+function play(rows) {
+    const cells = Array(225).fill(0)
+    for (const [r, row] of Object.entries(rows)) [...row].forEach((mark, c) => { cells[r * 15 + c] = '.xo'.indexOf(mark) })
+    const move = findBestMove(cells, 500)
+    assert.equal(cells[move], 0, 'plays on an empty cell')
+    return [Math.floor(move / 15), move % 15].join()
+}
+function expect(name, rows, ...moves) {
+    const move = play(rows)
+    assert.ok(moves.includes(move), `${name}: played ${move}, wanted ${moves.join(' or ')}`)
+}
+
+expect('wins', { 7: '...oooo', 9: '...xxxx' }, '7,2', '7,7')
+expect('wins a split four', { 7: '...oo.oo' }, '7,5')
+expect('blocks a closed four', { 7: '..oxxxx' }, '7,7', '7,8')
+expect('blocks a split four', { 7: '...xx.xx' }, '7,5')
+expect('blocks an open three', { 7: '....xxx' , 8: '....o' }, '7,2', '7,3', '7,7', '7,8')
+expect('blocks a split three', { 7: '....xx.x', 9: '....o' }, '7,3', '7,6', '7,8')
+expect('a five blocked on both ends does not win', { 7: '..xoo.oox', 9: '...oooo' }, '9,2', '9,7')
+expect('ignores a dead four', { 7: '..oxx.xxo', 9: '.....xxxx' }, '9,4', '9,9')
+expect('makes an open four', { 7: '.....ooo', 9: '....xxx' }, '7,4', '7,8')
+play({})
+console.log('ok')

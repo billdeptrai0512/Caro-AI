@@ -1,7 +1,3 @@
-// score of a 5-cell window holding only one mark, indexed by how many marks it has
-const SCORE = [0, 1, 10, 100, 10000, 1e9]
-const DEFENSE = 1.2 // > 1: blocking x matters more than building o
-
 const DIRECTIONS = [
     [0, 1],  // Horizontal
     [1, 0],  // Vertical
@@ -18,17 +14,13 @@ const pointsNumber = document.querySelector('#number.points')
 
 export class Game {
 
-    constructor() {   
-        this.isOver = false
-    }
+    isOver = false
 
     setBoard(board) {
 
         this.board = board
 
         this.cells = board.cells
-
-        return 
 
     }
 
@@ -41,8 +33,6 @@ export class Game {
         this.currentPlayer = playerOne
 
         this.firstPlayer2Move = playerOne
-
-        return 
 
     }
 
@@ -82,9 +72,9 @@ export class Game {
 
             const mark = this.playerTwo.mark
 
-            const bestMove = await this.playerTwo.findBestMove(this.cells)
+            const [row, col] = await this.playerTwo.findBestMove(this.cells)
 
-            const cell = this.cells[bestMove[1][0]][bestMove[1][1]]
+            const cell = this.cells[row][col]
 
             this.board.displayMove(cell, mark)
 
@@ -214,46 +204,6 @@ export class Game {
         }
 
         return marks;
-    }
-
-    // assumes it is o's turn at the leaf (even search depth)
-    evaluate() {
-        const marks = this.cells.map(row => row.map(({ classList }) =>
-            classList.contains('x') ? 'x' : classList.contains('o') ? 'o' : '.'))
-        let x = 0, o = 0
-
-        for (let r = 0; r < marks.length; r++) {
-            for (let c = 0; c < marks[r].length; c++) {
-                for (const [dRow, dCol] of DIRECTIONS) {
-
-                    if (!marks[r + 4 * dRow]?.[c + 4 * dCol]) continue // runs off the board
-
-                    let nx = 0, no = 0
-                    for (let i = 0; i < 5; i++) {
-                        const mark = marks[r + i * dRow][c + i * dCol]
-                        if (mark === 'x') nx++
-                        if (mark === 'o') no++
-                    }
-
-                    if (!nx === !no) continue // empty, or nobody can win inside this window
-
-                    // filling this window makes a row from start to end: worthless if both ends are blocked
-                    const mark = nx ? 'x' : 'o', opponent = nx ? 'o' : 'x'
-                    const at = i => marks[r + i * dRow]?.[c + i * dCol]
-                    let start = -1, end = 5
-                    while (at(start) === mark) start--
-                    while (at(end) === mark) end++
-                    if (at(start) === opponent && at(end) === opponent) continue
-
-                    if (no === 4) return -1e11 // o moves next and wins
-
-                    x += SCORE[nx]
-                    o += SCORE[no]
-                }
-            }
-        }
-
-        return x * DEFENSE - o
     }
 
 }

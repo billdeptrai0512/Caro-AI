@@ -1,6 +1,5 @@
 export class Player {
-    constructor(name, mark) {
-        this.name = name
+    constructor(mark) {
         this.mark = mark
 
     }
@@ -8,86 +7,22 @@ export class Player {
 }
 
 export class AIPlayer extends Player {
-    constructor(name, mark) {
-        super(name, mark)
-        this.game = null
-    }
-
-    getGame (game) {
-        return this.game = game
-    }
-
-    getPossibleMoves(board) {
-
-        const moves = new Set()
-        const directions = [
-            [1, 0], [0, 1], [1, 1], [1, -1],
-            [-1, 0], [0, -1], [-1, -1], [-1, 1],
-        ]
-
-        for (let r = 0; r < board.length; r++) {
-            for (let c = 0; c < board[r].length; c++) {
-                if (board[r][c].classList.contains('x') || 
-                    board[r][c].classList.contains('o')){
-                    for (const [dx, dy] of directions) {
-                        const newRow = r + dx
-                        const newCol = c + dy
-                        if (newRow >= 0 && newRow < board.length && 
-                            newCol >= 0 && newCol < board[r].length) {
-                            if (!board[newRow][newCol].classList.contains('x') &&
-                                !board[newRow][newCol].classList.contains('o')) {
-                                moves.add(`${newRow},${newCol}`)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        return Array.from(moves).map(move => move.split(',').map(Number));;
+    constructor(mark) {
+        super(mark)
+        // thinks in its own thread, so the page never freezes
+        this.worker = new Worker(new URL('./engine.js', import.meta.url), { type: 'module' })
     }
 
     findBestMove(board) {
 
-        return this.minimax(board, 2, -Infinity, Infinity, false)
+        const cells = board.flat().map(({ classList }) =>
+            classList.contains('o') ? 2 : classList.contains('x') ? 1 : 0)
 
-    }
-
-    minimax(board, depth, alpha, beta, isMaximizingPlayer) {
-
-
-        if (depth === 0 || this.game.board.isFull() || this.game.isOver) {
-            const evalValue = [this.game.evaluate(), null];
-            return evalValue
-        }
-
-        const possibleMoves = this.getPossibleMoves(board)
-
-        const mark = isMaximizingPlayer ? 'x' : 'o'
-        let best = isMaximizingPlayer ? -Infinity : Infinity
-        let bestMove = possibleMoves[0]
-
-        for (const [x, y] of possibleMoves) {
-
-            board[x][y].classList.add(mark);
-            // a winning move ends the line, so the opponent never gets to "reply"
-            const [evaluate] = this.game.getWinningLine(mark, x, y)
-                ? [isMaximizingPlayer ? 1e12 : -1e12]
-                : this.minimax(board, depth - 1, alpha, beta, !isMaximizingPlayer)
-            board[x][y].classList.remove(mark);
-
-            if (isMaximizingPlayer ? evaluate > best : evaluate < best) {
-                best = evaluate
-                bestMove = [x, y]
-            }
-
-            if (isMaximizingPlayer) alpha = Math.max(alpha, evaluate)
-            else beta = Math.min(beta, evaluate)
-
-            if (beta <= alpha) break;
-        }
-
-        return [best, bestMove]
+        return new Promise((resolve, reject) => {
+            this.worker.onmessage = ({ data }) => resolve([Math.floor(data / 15), data % 15])
+            this.worker.onerror = reject
+            this.worker.postMessage(cells)
+        })
 
     }
 
