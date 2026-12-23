@@ -1,4 +1,4 @@
-import { SIZE } from './rules.js'
+import { SIZE, MIDDLE } from './rules.js'
 
 let audio
 
@@ -57,7 +57,7 @@ export class Board {
     }
 
     get middle() {
-        return this.cells[SIZE * (SIZE + 1) / 2]
+        return this.cells[MIDDLE]
     }
 
     // the point (x, y) of the screen stays in place

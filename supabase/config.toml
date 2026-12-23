@@ -1,0 +1,2 @@
+[functions.play]
+verify_jwt = false # the publishable key is not a JWT; the function checks what it gets by itself

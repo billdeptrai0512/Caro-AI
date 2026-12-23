@@ -45,6 +45,8 @@ const LEVELS = [
     { depth: 20, slip: 0 },
 ]
 
+export const LAST_LEVEL = LEVELS.length
+
 const ORDER = [0, 1, 6, 8, 40, 50, 1000, 100000]        // which moves to look at first
 const WIN = 1e6
 const SURE = WIN - 1000                                  // above this, somebody wins by force
@@ -400,5 +402,5 @@ export function findBestMove(cells, level = LEVELS.length) {
 
 // as a worker: a board and a level come in, a move goes out
 if (typeof WorkerGlobalScope !== 'undefined') {
-    onmessage = e => postMessage(findBestMove(e.data.cells, e.data.level))
+    self.onmessage = e => postMessage(findBestMove(e.data.cells, e.data.level))
 }

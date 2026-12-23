@@ -1,16 +1,9 @@
 import { Board, playSound } from "./board.js"
 import { preloadAd, showAd } from "./break.js"
 import { note } from "./diary.js"
-import { findBestMove } from "./player.js"
+import { openRound, sendMove } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
-import { EMPTY, OWN, OPPONENT, SIZE, findFive } from "./rules.js"
-
-const DIRECTIONS = [
-    [0, 1],  // Horizontal
-    [1, 0],  // Vertical
-    [1, -1], // Diagonal down-left
-    [1, 1]   // Diagonal down-right
-]
+import { EMPTY, OWN, OPPONENT, findRow } from "./rules.js"
 
 const pick = lines => lines[Math.floor(Math.random() * lines.length)]
 
@@ -33,7 +26,7 @@ function celebrate(pip) {
 class Game {
 
     isOver = false
-    level = Math.min(pips.length, Math.max(1, localStorage.getItem('level') | 0)) // the bot gets harder with each one
+    level = 1 // the bot gets harder with each one; the referee knows the real one
 
     constructor() {
 
@@ -52,47 +45,65 @@ class Game {
             this.playOn()
         })
 
-        this.restart()
+        this.begin()
+
+    }
+
+    async begin() {
+
+        await this.restart()
 
         note('visit', this.level)
 
         // a refresh does not skip the ad
         if (localStorage.getItem('lost')) {
             this.isOver = true
-            this.endGame('o')
+            this.endGame('o', true) // noted before the refresh
         }
 
     }
 
     playOn() {
+        if (!this.isOver) return // tapped twice
         note('next', ...this.ending)
         this.restart()
     }
 
-    restart() {
+    async restart() {
+
+        this.isOver = false
+
+        winningScreen.classList.remove('show');
+
+        losingScreen.classList.remove('show');
+
+        this.board.createBoard()
+
+        this.board.isWaiting = true // the player cannot move before the round is open
+
+        const { level, moves } = await openRound(this.level)
+
+        this.level = level
 
         // the levels won so far show their thumb
         pips.forEach((pip, i) => pip.className = i < this.level - 1 ? 'x' : i === this.level - 1 ? 'now' : '')
 
         pips[0].parentElement.ariaLabel = `Level ${this.level}`
 
-        winningScreen.classList.remove('show');
+        if (moves.length) await new Promise(resolve => setTimeout(resolve, 500))
 
-        losingScreen.classList.remove('show');
+        for (const move of moves) this.board.displayMove(this.board.cells[move], 'o')
 
-        this.isOver = false
-
-        this.board.createBoard()
-
-        this.startGame()
+        this.board.isWaiting = false
 
     }
 
-    async playBot() {
+    // the bot plays its answer to the mark in this cell
+    async playBot(cells, index) {
 
         // the easy levels answer at once: a short pause makes it feel like somebody is thinking
         const [move] = await Promise.all([
-            findBestMove(this.board.cells, this.level),
+            sendMove(cells, index, this.level, false),
             new Promise(resolve => setTimeout(resolve, 500))
         ])
 
@@ -102,28 +113,11 @@ class Game {
 
         this.board.reveal(cell)
 
-        this.checkWin('o', cell)
+        return this.checkWin('o', cell)
 
     }
 
-    // the player opens levels 1 and 3, the bot level 2
-    startGame() {
-
-        if (this.level % 2) return
-
-        this.board.isWaiting = true // the player cannot move first
-
-        setTimeout(() => {
-
-            this.board.displayMove(this.board.middle, 'o')
-
-            this.board.isWaiting = false
-
-        }, 500)
-
-    }
-
-    endGame(winner) {
+    endGame(winner, isNoted = false) {
 
         let screen = winningScreen
         let title, label, notes
@@ -138,7 +132,6 @@ class Game {
             label = isLast ? 'Chơi lại' : 'Tiếp tục'
             notes = [523, 659, 784, 1047]
             this.level = isLast ? 1 : this.level + 1
-            localStorage.setItem('level', this.level) // survives a refresh
 
         } else {
 
@@ -152,8 +145,7 @@ class Game {
         }
 
         this.ending = [level, title]
-        // no time: the page was refreshed on the losing banner, this round is noted already
-        if (this.seconds !== undefined) note(screen === winningScreen ? 'win' : 'lose', ...this.ending, this.seconds)
+        if (!isNoted) note('shown', ...this.ending)
 
         screen.querySelector('div').textContent = title
 
@@ -168,45 +160,27 @@ class Game {
 
     checkWin(mark, cell) {
 
-        if (mark === 'x' && document.querySelectorAll('.cell.x').length === 1) {
-            this.startedAt = Date.now()
-            note('start', this.level)
-        }
+        const cells = this.board.cells.map(({ classList }) =>
+            classList.contains('x') ? OWN : classList.contains('o') ? OPPONENT : EMPTY)
+        const index = this.board.cells.indexOf(cell)
 
-        const line = this.getWinningLine(mark, this.board.cells.indexOf(cell))
+        const line = findRow(cells, index)?.map(i => this.board.cells[i])
 
-        if (!line) return mark === 'x' ? this.playBot() : undefined
+        if (!line) return mark === 'x' ? this.playBot(cells, index) : undefined
 
         this.isOver = true
-
-        this.seconds = Math.round((Date.now() - this.startedAt) / 1000)
 
         if (mark === 'o') localStorage.setItem('lost', true)
 
         line[2].style.scrollMargin = 'calc(var(--cell-size) * 3.5)' // its neighbours have to be in sight too
         this.board.reveal(line[2])
 
-        this.board.highlightWinning(line).then(() => this.endGame(mark))
+        // the referee has to hear of the last move before the next round opens
+        Promise.all([
+            this.board.highlightWinning(line),
+            mark === 'x' && sendMove(cells, index, this.level, true)
+        ]).then(() => this.endGame(mark))
 
-    }
-
-    // the cells of the winning row through this one, or null
-    getWinningLine(mark, index) {
-
-        const row = Math.floor(index / SIZE), col = index % SIZE
-        const cellAt = (r, c) => c >= 0 && c < SIZE ? this.board.cells[r * SIZE + c] : undefined
-
-        const toCode = cell => cell?.classList.contains(mark) ? OWN : cell?.matches('.x, .o') ? OPPONENT : EMPTY
-
-        for (const [dRow, dCol] of DIRECTIONS) {
-
-            const cells = Array.from({ length: 11 }, (_, i) => cellAt(row + (i - 5) * dRow, col + (i - 5) * dCol))
-            const five = findFive(cells.map(toCode))
-
-            if (five) return cells.slice(five[0], five[1] + 1)
-        }
-
-        return null
     }
 
 }

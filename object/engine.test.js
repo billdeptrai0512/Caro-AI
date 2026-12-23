@@ -1,7 +1,7 @@
 // node object/engine.test.js
 import assert from 'node:assert'
 import { findBestMove } from './engine.js'
-import { SIZE, findFive } from './rules.js'
+import { SIZE, findFive, findRow } from './rules.js'
 
 // 11 cells, the new mark in the middle: x is its owner, o the opponent, # the wall
 const five = line => findFive([...line].map(mark => '.xo#'.indexOf(mark)))
@@ -12,6 +12,15 @@ assert.equal(five('.xx.xxxx...'), null, 'nor with a gap')
 assert.deepEqual(five('..oxxxxx...'), [3, 7], 'one blocked end still wins')
 assert.equal(five('..oxxxxxo..'), null, 'two blocked ends do not')
 assert.deepEqual(five('##oxxxxx###'), [3, 7], 'the board edge is not a block')
+
+// the same on a whole board
+const board = Array(SIZE * SIZE).fill(0)
+for (let i = 0; i < 5; i++) board[i * (SIZE - 1) + 4] = 2 // down-left from 0,4 to 4,0
+assert.deepEqual(findRow(board, 82), [4, 43, 82, 121, 160], 'a diagonal in the corner')
+board[160] = 1
+assert.equal(findRow(board, 82), null, 'four and an opponent')
+const wrapped = Array(SIZE * SIZE).fill(0).fill(1, 37, 42) // 0,37 to 1,1
+assert.equal(findRow(wrapped, 39), null, 'a row does not go around the edge')
 
 // each row is drawn from the left, the rest of the board is empty: x is the player, o is the bot
 function play(rows) {

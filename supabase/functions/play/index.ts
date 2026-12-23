@@ -1,0 +1,115 @@
+// The referee: keeps every player's level and board, plays the bot and decides who won.
+// The browser only sends its moves, so nobody can jump to a level or claim a win.
+// Deploy: npx supabase functions deploy play --use-api --project-ref rgzhipffihdxfnklrbak
+
+import { findBestMove, LAST_LEVEL } from '../../../object/engine.js'
+import { OWN, OPPONENT, SIZE, findRow, getOpening } from '../../../object/rules.js'
+
+const URL = Deno.env.get('SUPABASE_URL')
+const SECRETS = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}')
+const KEY = SECRETS.default ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') // Supabase sets these by itself
+
+const HEADERS = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'apikey, content-type',
+    'Access-Control-Max-Age': '86400',
+}
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
+const answer = (body, status = 200) => Response.json(body, { status, headers: HEADERS })
+
+async function db(path, method = 'GET', body = undefined, prefer = 'return=representation') {
+    const response = await fetch(`${URL}/rest/v1/${path}`, {
+        method,
+        headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Type': 'application/json', Prefer: prefer },
+        body: body && JSON.stringify(body)
+    })
+    if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`)
+    return prefer.includes('representation') ? response.json() : undefined
+}
+
+const note = row => db('diary', 'POST', row, 'return=minimal')
+
+// a fresh board on the level the player has reached
+async function openRound(player) {
+    const [old] = await db(`rounds?player=eq.${player}&select=level`)
+    const level = old?.level ?? 1
+    const moves = getOpening(level)
+    const round = crypto.randomUUID()
+    await db('rounds', 'POST', { player, level, round, moves, turn: moves.length, is_over: false, started_at: null },
+        'resolution=merge-duplicates,return=minimal')
+    return answer({ level, round, moves })
+}
+
+// turn: how many marks were on the board before this move
+async function playMove(player, round, turn, move) {
+
+    const [row] = await db(`rounds?player=eq.${player}&round=eq.${round}`)
+    if (!row) return answer({ error: 'no such round' }, 409)
+
+    const { level, moves } = row
+
+    // the browser did not get our answer and asks again
+    if (turn < moves.length && moves[turn] === move && (moves.length - turn) <= 2) return answer({ reply: moves[turn + 1] })
+
+    if (row.is_over || turn !== moves.length || moves.includes(move)) return answer({ error: 'not a legal move' }, 409)
+
+    // the bot opens the even levels, then they take turns
+    const cells = Array(SIZE * SIZE).fill(0)
+    const botIsFirst = getOpening(level).length
+    moves.forEach((cell, i) => cells[cell] = i % 2 === botIsFirst ? OWN : OPPONENT)
+    cells[move] = OWN
+
+    let reply, winner
+    if (findRow(cells, move)) winner = 'x'
+    else {
+        reply = findBestMove(cells, level)
+        cells[reply] = OPPONENT
+        if (findRow(cells, reply)) winner = 'o'
+    }
+
+    const played = winner === 'x' ? [...moves, move] : [...moves, move, reply]
+    const startedAt = row.started_at ?? new Date().toISOString()
+
+    // only if nobody else moved in the meantime: sending many moves at once does not let anyone pick the best answer
+    const [saved] = await db(`rounds?player=eq.${player}&round=eq.${round}&turn=eq.${turn}&is_over=is.false`, 'PATCH', {
+        moves: played,
+        turn: played.length,
+        started_at: startedAt,
+        is_over: !!winner,
+        level: winner === 'x' ? level % LAST_LEVEL + 1 : level,
+    })
+    if (!saved) {
+        const [now] = await db(`rounds?player=eq.${player}&round=eq.${round}`)
+        return now?.moves[turn] === move ? answer({ reply: now.moves[turn + 1] }) : answer({ error: 'already moved' }, 409)
+    }
+
+    if (!row.started_at) await note({ name: 'start', level, player })
+    if (winner) {
+        const seconds = Math.min(86400, Math.round((Date.now() - Date.parse(startedAt)) / 1000))
+        await note({ name: winner === 'x' ? 'win' : 'lose', level, player, seconds })
+    }
+
+    return answer({ reply })
+}
+
+Deno.serve(async request => {
+
+    if (request.method === 'OPTIONS') return new Response(null, { headers: HEADERS })
+    if (request.method !== 'POST') return answer({ error: 'POST only' }, 405)
+
+    const { player, round, turn, move } = await request.json().catch(() => null) ?? {}
+
+    if (!UUID.test(player)) return answer({ error: 'bad player' }, 400)
+
+    try {
+        if (round === undefined) return await openRound(player)
+
+        const isValid = UUID.test(round) && Number.isInteger(turn) && turn >= 0
+            && Number.isInteger(move) && move >= 0 && move < SIZE * SIZE
+        return isValid ? await playMove(player, round, turn, move) : answer({ error: 'bad move' }, 400)
+    } catch (error) {
+        console.error(error)
+        return answer({ error: 'server error' }, 500)
+    }
+})
