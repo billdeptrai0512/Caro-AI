@@ -1,4 +1,4 @@
-import { Board } from "./board.js"
+import { Board, playSound } from "./board.js"
 import { AIPlayer } from "./player.js"
 
 const DIRECTIONS = [
@@ -76,13 +76,14 @@ export class Game {
     endGame(winner) {
 
         let screen = winningScreen, button = winningButton
-        let points = 0, title = 'Hoà rồi!', subtitle = 'Ngang cơ', label = 'Chơi Tiếp'
+        let points = 0, title = 'Hoà rồi!', subtitle = 'Ngang cơ', label = 'Chơi Tiếp', notes = [523, 523]
 
         if (winner === this.playerOne.mark) {
 
             points = 10
             title = 'Ghê đó fen!'
             subtitle = 'Respect'
+            notes = [523, 659, 784, 1047]
 
         } else if (winner === this.playerTwo.mark) {
 
@@ -92,6 +93,7 @@ export class Game {
             title = 'Thua mất tiu...'
             subtitle = 'UwU'
             label = 'Thử lại'
+            notes = [392, 330, 262]
 
         }
 
@@ -114,6 +116,8 @@ export class Game {
         button.textContent = isLastRound ? 'Chơi lại từ đầu' : label
 
         screen.classList.add('show')
+
+        playSound(notes, .4, 1)
     }
 
     checkWin(mark, row, col) {

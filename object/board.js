@@ -2,6 +2,33 @@
 // touch only: a mouse cannot pinch or swipe, so it always gets the whole board
 const phone = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)')
 
+let audio
+
+// notes one after the other; by default each one drops an octave, like a wooden "tock"
+export async function playSound(notes, length = .1, drop = 2) {
+
+    audio ??= new AudioContext() // browsers only allow sound after a first tap
+    await audio.resume() // it needs a moment to start, and phones pause it in the background
+
+    notes.forEach((pitch, i) => {
+
+        const start = audio.currentTime + i * .15
+        const tone = audio.createOscillator()
+        const volume = audio.createGain()
+
+        tone.frequency.setValueAtTime(pitch, start)
+        tone.frequency.exponentialRampToValueAtTime(pitch / drop, start + length)
+        volume.gain.setValueAtTime(.4, start)
+        volume.gain.exponentialRampToValueAtTime(.001, start + length)
+
+        tone.connect(volume).connect(audio.destination)
+        tone.start(start)
+        tone.stop(start + length)
+
+    })
+
+}
+
 export class Board {
     constructor(row, column, game) {
         this.cells = []
@@ -120,11 +147,19 @@ export class Board {
 
         cell.classList.add(mark, 'highlight')
 
+        playSound([mark === 'x' ? 800 : 500])
+
     }
 
     highlightWinning(array) {
 
-        array.forEach((cell, i) => setTimeout(() => cell.classList.add('highlight'), 200 * (i + 1)))
+        array.forEach((cell, i) => setTimeout(() => {
+
+            cell.classList.add('highlight')
+
+            playSound([500 + 100 * i]) // climbs with every mark
+
+        }, 200 * (i + 1)))
 
     }
 
