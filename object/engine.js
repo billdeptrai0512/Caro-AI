@@ -34,6 +34,7 @@ const CROSS_WAITING = [
        0,    0,    0,    0,    0,    0,    0,    0,
 ]
 const TO_MOVE = 32 // being the one to move
+const LUCK = 30    // moves this close are equally good: pick any, so repeating a won game rarely works
 
 const ORDER = [0, 1, 6, 8, 40, 50, 1000, 100000]        // which moves to look at first
 const WIN = 1e6
@@ -345,6 +346,7 @@ export function findBestMove(cells, timeLimit = 1000) {
     let moves = count[3 - side][FIVE] ? getBlocks(side) : []
     if (!moves.length) moves = count[3 - side][OPEN_FOUR] && !count[side][OPEN_FOUR] ? getAnswers(side) : getMoves(side, 30)
     let best = moves[0]
+    const luck = new Map(moves.map(cell => [cell, Math.floor(Math.random() * LUCK)]))
 
     try {
         // look one move further each time, until time is up or the result is certain
@@ -353,8 +355,9 @@ export function findBestMove(cells, timeLimit = 1000) {
             let alpha = -Infinity
             for (const cell of moves) {
                 put(cell, side)
-                const score = -search(3 - side, depth - 1, -Infinity, -alpha, 1)
+                let score = -search(3 - side, depth - 1, -Infinity, luck.get(cell) - alpha, 1)
                 put(cell, EMPTY)
+                if (Math.abs(score) < SURE) score += luck.get(cell)
                 scores.set(cell, score)
                 if (score > alpha) {
                     alpha = score
