@@ -1,3 +1,6 @@
+import { Board } from "./board.js"
+import { AIPlayer } from "./player.js"
+
 const DIRECTIONS = [
     [0, 1],  // Horizontal
     [1, 0],  // Vertical
@@ -15,32 +18,16 @@ const pointsNumber = document.querySelector('#number.points')
 export class Game {
 
     isOver = false
+    round = 10
+    points = 0
+    playerOne = { mark: 'x' }
+    playerTwo = new AIPlayer('o')
 
-    setBoard(board) {
+    constructor() {
 
-        this.board = board
+        this.board = new Board(15, 15, this)
 
-        this.cells = board.cells
-
-    }
-
-    setPlayer(playerOne, playerTwo) {   
-
-        this.playerOne = playerOne
-
-        this.playerTwo = playerTwo
-
-        this.currentPlayer = playerOne
-
-        this.firstPlayer2Move = playerOne
-
-    }
-
-    getWinningItem() {
-
-        this.round = parseInt(roundNumber.innerHTML)
-        
-        this.points = parseInt(pointsNumber.innerHTML)
+        this.cells = this.board.cells
 
         winningButton.addEventListener('click', () => this.restart())
 
@@ -64,57 +51,40 @@ export class Game {
 
     }
 
-    async switchTurn() {
+    async playBot() {
 
-        this.currentPlayer = this.currentPlayer === this.playerOne ? this.playerTwo : this.playerOne
+        const [row, col] = await this.playerTwo.findBestMove(this.cells)
 
-        if (this.currentPlayer === this.playerTwo) {
+        const cell = this.cells[row][col]
 
-            const mark = this.playerTwo.mark
+        this.board.displayMove(cell, this.playerTwo.mark)
 
-            const [row, col] = await this.playerTwo.findBestMove(this.cells)
+        // when zoomed in, bring the bot's move into sight
+        cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
 
-            const cell = this.cells[row][col]
-
-            this.board.displayMove(cell, mark)
-
-            // when zoomed in, bring the bot's move into sight
-            cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
-
-            this.checkWin(mark, cell)
-
-        } 
+        this.checkWin(this.playerTwo.mark, row, col)
 
     }
 
+    // the player opens the first round (10), then they take turns
     startGame() {
 
-        this.firstPlayer2Move = this.firstPlayer2Move === this.playerOne ? this.playerTwo : this.playerOne;
-
-        this.currentPlayer = this.firstPlayer2Move
-
-        if (this.firstPlayer2Move === this.playerTwo) {
-
-            this.board.displayMove(this.cells[7][7], this.firstPlayer2Move.mark)
-
-            return this.switchTurn()
-
-        }
+        if (this.round % 2) this.board.displayMove(this.cells[7][7], this.playerTwo.mark)
 
     }
 
-    endGame(winningPlayer) {
+    endGame(winner) {
 
         let screen = winningScreen, button = winningButton
         let points = 0, title = 'Hoà rồi!', subtitle = 'Ngang cơ', label = 'Chơi Tiếp'
 
-        if (winningPlayer === this.playerOne) {
+        if (winner === this.playerOne.mark) {
 
             points = 10
             title = 'Ghê đó fen!'
             subtitle = 'Respect'
 
-        } else if (winningPlayer === this.playerTwo) {
+        } else if (winner === this.playerTwo.mark) {
 
             screen = losingScreen
             button = losingButton
@@ -146,14 +116,12 @@ export class Game {
         screen.classList.add('show')
     }
 
-    checkWin(mark, cell) {
+    checkWin(mark, row, col) {
 
-        const row = parseInt(cell.getAttribute('row'))
-        const col = parseInt(cell.getAttribute('column'))
         const line = this.getWinningLine(mark, row, col)
 
         if (!line && !this.board.isFull()) {
-            return this.switchTurn()
+            return mark === this.playerOne.mark ? this.playBot() : undefined
         }
 
         this.isOver = true
@@ -164,9 +132,7 @@ export class Game {
 
         if (line) this.board.highlightWinning(line)
 
-        const winner = line ? this.currentPlayer : 'tie'
-
-        return setTimeout(() => this.endGame(winner), 1500);
+        setTimeout(() => this.endGame(line && mark), 1500)
 
     }
 

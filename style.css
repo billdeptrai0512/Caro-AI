@@ -48,18 +48,16 @@ body {
     font-size: calc(var(--cell-size) * .8);
     font-weight: bold;
     color: #FFFFFF;
+    border-top-right-radius: 15px;
+    border-top-left-radius: 15px;
 }
 
 .status .small-board .round#text {
     background-color: #D57C86;
-    border-top-right-radius: 15px;
-    border-top-left-radius: 15px;
 }
 
 .status .small-board .points#text {
     background-color: #EFA536;
-    border-top-right-radius: 15px;
-    border-top-left-radius: 15px;
 }
 
 .status .small-board .round#number,
@@ -283,7 +281,6 @@ body {
                 inset 0px 5px 10px rgba(255, 255, 255, 0.5);
     text-shadow: 0px 2px 2px rgba(0, 0, 0, 0.5);
     cursor: pointer;
-    transition: all 0.3s ease;
 }
 
 /* Upright phones and tablets: status on top, board fills the width (16 x 23 cells) */

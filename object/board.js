@@ -96,10 +96,7 @@ export class Board {
 
         cell.classList.add("cell")
 
-        cell.setAttribute("row", row);
-        cell.setAttribute("column", column);
-
-        cell.addEventListener('click', (e) => this.handleClick(e))
+        cell.addEventListener('click', () => this.handleClick(row, column))
 
         return cell
 
@@ -119,23 +116,9 @@ export class Board {
 
     displayMove(cell, mark) {
 
-        this.highlight(cell);        
+        document.querySelector('.highlight')?.classList.remove('highlight')
 
-        return cell.classList.add(mark);
-
-    }
-
-    highlight(cell) {
-
-        this.cleanLastHighLight()
-        
-        return cell.classList.add('highlight')
-
-    }
-
-    cleanLastHighLight() {
-
-        this.cells.flat().forEach(cell => cell.classList.remove('highlight'))
+        cell.classList.add(mark, 'highlight')
 
     }
 
@@ -145,17 +128,11 @@ export class Board {
 
     }
 
-    async handleClick(e) {
+    async handleClick(row, column) {
 
-        if (this.game.isOver || this.isWaiting) {
-            return
-        }
+        const cell = this.cells[row][column]
 
-        const cell = e.target
-
-        if (cell.classList.contains('x') || cell.classList.contains('o')) {
-            return
-        }
+        if (this.game.isOver || this.isWaiting || cell.matches('.x, .o')) return
 
         const mark = this.game.playerOne.mark
 
@@ -163,7 +140,7 @@ export class Board {
 
         this.isWaiting = true
 
-        await this.game.checkWin(mark, cell)
+        await this.game.checkWin(mark, row, column)
 
         this.isWaiting = false
 

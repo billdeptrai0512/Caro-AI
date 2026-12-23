@@ -1,14 +1,6 @@
-export class Player {
+export class AIPlayer {
     constructor(mark) {
         this.mark = mark
-
-    }
-    
-}
-
-export class AIPlayer extends Player {
-    constructor(mark) {
-        super(mark)
         // thinks in its own thread, so the page never freezes
         this.worker = new Worker(new URL('./engine.js', import.meta.url), { type: 'module' })
     }
