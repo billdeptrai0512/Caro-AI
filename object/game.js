@@ -1,5 +1,7 @@
 import { Board, playSound } from "./board.js"
+import { showAd } from "./ad.js"
 import { AIPlayer } from "./player.js"
+import { TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, findFive } from "./rules.js"
 
 const DIRECTIONS = [
@@ -17,15 +19,13 @@ const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
-const roundNumber = document.querySelector('#round .number')
+const levelNumber = document.querySelector('#level .number')
 const pips = document.querySelectorAll('.pips i')
-const pointsNumber = document.querySelector('#points .number')
 
 export class Game {
 
     isOver = false
-    round = pips.length // rounds left, this one included
-    points = 0
+    level = 1 // the bot gets harder with each one
     playerOne = { mark: 'x' }
     playerTwo = new AIPlayer('o')
 
@@ -37,13 +37,22 @@ export class Game {
 
         winningButton.addEventListener('click', () => this.restart())
 
-        losingButton.addEventListener('click', () => this.restart())
+        // an ad, then the lost level again; level 1 is free, so newcomers are not scared off
+        losingButton.addEventListener('click', async () => {
+            if (this.level > 1) await showAd()
+            this.restart()
+        })
 
     }
 
     restart() {
 
-        if (this.round === 0) return location.reload()
+        // only the levels won so far keep their cup
+        pips.forEach((pip, i) => {
+            if (i >= this.level - 1) pip.className = i === this.level - 1 ? 'now' : ''
+        })
+
+        levelNumber.textContent = this.level
 
         winningScreen.classList.remove('show');
 
@@ -59,7 +68,11 @@ export class Game {
 
     async playBot() {
 
-        const [row, col] = await this.playerTwo.findBestMove(this.cells)
+        // the easy levels answer at once: a short pause makes it feel like somebody is thinking
+        const [[row, col]] = await Promise.all([
+            this.playerTwo.findBestMove(this.cells, this.level),
+            new Promise(resolve => setTimeout(resolve, 500))
+        ])
 
         const cell = this.cells[row][col]
 
@@ -72,10 +85,10 @@ export class Game {
 
     }
 
-    // the player opens the first round, then they take turns
+    // the player opens levels 1, 3 and 5, the bot the others
     startGame() {
 
-        if ((pips.length - this.round) % 2 === 0) return
+        if (this.level % 2) return
 
         this.board.isWaiting = true // the player cannot move first
 
@@ -91,47 +104,39 @@ export class Game {
 
     endGame(winner) {
 
+        // a draw: play the same level again
         let screen = winningScreen, button = winningButton
-        let points = 0, title = 'Hoà rồi!', subtitle = 'Ngang cơ', label = 'Chơi Tiếp', notes = [523, 523]
+        let title = 'Hoà rồi!', subtitle = 'Ngang cơ', label = 'Chơi lại', notes = [523, 523]
+
+        if (winner) pips[this.level - 1].className = winner
 
         if (winner === this.playerOne.mark) {
 
-            points = 10
-            title = 'Ghê đó fen!'
-            subtitle = 'Respect'
+            const isLast = this.level === pips.length
+
+            title = isLast ? 'Phá đảo rồi!' : 'Ghê đó fen!'
+            subtitle = isLast ? `Vượt hết ${pips.length} level` : 'Respect'
             notes = [523, 659, 784, 1047]
+            this.level = isLast ? 1 : this.level + 1
+            if (!isLast) label = 'Tiếp tục'
 
         } else if (winner === this.playerTwo.mark) {
 
             screen = losingScreen
             button = losingButton
-            points = -2
-            title = 'Thua mất tiu...'
-            subtitle = 'UwU'
+            title = TAUNTS[Math.floor(Math.random() * TAUNTS.length)]
             label = 'Thử lại'
             notes = [392, 330, 262]
 
         }
 
-        pips[pips.length - this.round].className = winner || 'draw'
-
-        this.round -= 1
-
-        this.points += points
-
-        roundNumber.textContent = Math.min(pips.length - this.round + 1, pips.length) // this.round counts down, people count up
-
-        pointsNumber.textContent = this.points
-
-        const isLastRound = this.round === 0
-
         const [titleElement, subtitleElement] = screen.querySelectorAll('.winning-message > div, .losing-message > div')
 
         titleElement.textContent = title
 
-        subtitleElement.textContent = isLastRound ? `Tổng điểm: ${this.points}` : subtitle
+        if (subtitleElement) subtitleElement.textContent = subtitle // the losing banner has one line
 
-        button.textContent = isLastRound ? 'Chơi lại từ đầu' : label
+        button.textContent = label
 
         screen.classList.add('show')
 

@@ -38,6 +38,15 @@ const CROSS_WAITING = [
 const TO_MOVE = 32 // being the one to move
 const LUCK = 30    // moves this close are equally good: pick any, so repeating a won game rarely works
 
+// from easy to hard. depth: how many moves it looks ahead, slip: how often it plays any decent move without thinking
+const LEVELS = [
+    { depth: 1, slip: .7 },
+    { depth: 1, slip: .45 },
+    { depth: 1, slip: .2 },
+    { depth: 2, slip: .05 },
+    { depth: 20, slip: 0 },
+]
+
 const ORDER = [0, 1, 6, 8, 40, 50, 1000, 100000]        // which moves to look at first
 const WIN = 1e6
 const SURE = WIN - 1000                                  // above this, somebody wins by force
@@ -329,23 +338,36 @@ function search(side, depth, alpha, beta, ply) {
     return best
 }
 
-// cells: 15 numbers per row, up to 20 rows: 0 empty, 1 and 2 the players. Returns the index of the best cell for player 2.
-export function findBestMove(cells, timeLimit = 500) {
-    const side = 2
+// cells: 15 numbers per row, up to 20 rows: 0 empty, 1 and 2 the players. Returns the index of the cell player 2 picks.
+export function findBestMove(cells, level = LEVELS.length, timeLimit = 500) {
+    const side = 2, { depth: maxDepth, slip } = LEVELS[level - 1]
     load(cells)
+    const marks = cells.filter(Boolean).length
+    if (marks < 3) table.check.fill(0) // a new game: remember nothing of the last one, so a retry is as hard as the first try
     deadline = performance.now() + timeLimit
 
     const five = CELLS.find(cell => hasRank(side, cell, FIVE))
     if (five) return CELLS.indexOf(five)
 
+    // the weaker levels stay close to the marks, and only start to slip after their first 4 moves: a random opening feels lifeless
+    const isOpening = marks < 8
+    const isClose = cell => STEPS.some(step => [1, 2].includes(board[cell + step]) || [1, 2].includes(board[cell - step]))
+
+    // even when it slips, it never misses a five
+    if (!count[3 - side][FIVE] && !isOpening && Math.random() < slip) {
+        const decent = getMoves(side, 16).filter(isClose)
+        if (decent.length) return CELLS.indexOf(decent[Math.floor(Math.random() * decent.length)])
+    }
+
     let moves = count[3 - side][FIVE] ? getBlocks(side) : []
     if (!moves.length) moves = count[3 - side][OPEN_FOUR] && !count[side][OPEN_FOUR] ? getAnswers(side) : getMoves(side, 30)
+    if (slip && isOpening && moves.some(isClose)) moves = moves.filter(isClose)
     let best = moves[0]
     const luck = new Map(moves.map(cell => [cell, Math.floor(Math.random() * LUCK)]))
 
     try {
-        // look one move further each time, until time is up or the result is certain
-        for (let depth = 1; depth <= 20 && moves.length > 1; depth++) {
+        // look one move further each time, until its limit, time is up or the result is certain
+        for (let depth = 1; depth <= maxDepth && moves.length > 1; depth++) {
             const scores = new Map()
             let alpha = -Infinity
             for (const cell of moves) {
@@ -370,7 +392,7 @@ export function findBestMove(cells, timeLimit = 500) {
     return CELLS.indexOf(best)
 }
 
-// as a worker: a board comes in, a move goes out
+// as a worker: a board and a level come in, a move goes out
 if (typeof WorkerGlobalScope !== 'undefined') {
-    onmessage = e => postMessage(findBestMove(e.data))
+    onmessage = e => postMessage(findBestMove(e.data.cells, e.data.level))
 }

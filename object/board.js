@@ -1,5 +1,15 @@
 let audio
 
+// phones can leave the sound stuck after a call or another app: start afresh when the player comes back
+document.addEventListener('visibilitychange', () => {
+
+    if (document.hidden) return
+
+    audio?.close()
+    audio = undefined
+
+})
+
 // notes one after the other; by default each one drops an octave, like a wooden "tock"
 export async function playSound(notes, length = .1, drop = 2) {
 

@@ -28,29 +28,21 @@
         </div>
         <div class="losing-message">
             <div></div>
-            <div style="color: #CECCE7"></div>
         </div>
         <button class="restartButton" id="losingButton"></button>
     </div>
-    <div class="status">
-        <div class="small-board" id="round">
-            <div class="label">
-                ROUND
-            </div>
-            <div class="number">
-                1
-            </div>
-            <div class="pips" aria-hidden="true"><i></i><i></i><i></i></div>
+    <dialog id="ad" aria-label="Quảng cáo">
+        <div class="ad-box">Quảng cáo</div>
+        <p>Tiếp tục sau <b></b>s</p>
+    </dialog>
+    <div class="status" id="level">
+        <div class="label">
+            LEVEL
         </div>
-        <div class="small-board" id="points">
-            <img src="./image/cup.png" id="cup" alt="Points">
-            <div class="label">
-                POINTS
-            </div>
-            <div class="number">
-                0
-            </div>
+        <div class="number">
+            1
         </div>
+        <div class="pips" aria-hidden="true"><i class="now"></i><i></i><i></i><i></i><i></i></div>
     </div>
 </body>
 <script type="module" src="script.js"></script>

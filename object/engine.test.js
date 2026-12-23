@@ -17,7 +17,7 @@ assert.deepEqual(five('##oxxxxx###'), [3, 7], 'the board edge is not a block')
 function play(rows, height = 15) {
     const cells = Array(height * 15).fill(0)
     for (const [r, row] of Object.entries(rows)) [...row].forEach((mark, c) => { cells[r * 15 + c] = '.xo'.indexOf(mark) })
-    const move = findBestMove(cells, 500)
+    const move = findBestMove(cells)
     assert.equal(cells[move], 0, 'plays on an empty cell')
     return [Math.floor(move / 15), move % 15].join()
 }
@@ -41,4 +41,19 @@ play({})
 // the tall board of upright phones: the last rows are in play too
 assert.ok(['19,2', '19,7'].includes(play({ 19: '...oooo' }, 20)), 'wins on the last row')
 assert.equal(play({ 15: '.......o', 16: '.......o', 17: '.......o', 18: '.......o', 14: '.......x' }, 20), '19,7', 'wins down to the last row')
+// the easiest bot still takes a five and stops one
+for (let i = 0; i < 20; i++) {
+    const cells = Array(225).fill(0)
+    cells.fill(1, 108, 112)
+    assert.ok([107, 112].includes(findBestMove(cells, 1)), 'level 1 blocks a four')
+    cells.fill(2, 138, 142)
+    assert.ok([137, 142].includes(findBestMove(cells, 1)), 'level 1 wins')
+}
+// and opens right next to the player
+for (let i = 0; i < 20; i++) {
+    const cells = Array(225).fill(0)
+    cells[112] = 1
+    const move = findBestMove(cells, 1)
+    assert.ok(Math.abs(Math.floor(move / 15) - 7) <= 1 && Math.abs(move % 15 - 7) <= 1, 'level 1 answers next to the first mark')
+}
 console.log('ok')
