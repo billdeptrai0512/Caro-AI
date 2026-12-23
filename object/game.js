@@ -46,6 +46,7 @@ class Game {
             if (this.level > 1) {
                 note('ad', ...this.ending)
                 await showAd()
+                note('watched', ...this.ending)
             }
             localStorage.removeItem('lost')
             this.playOn()
@@ -151,7 +152,8 @@ class Game {
         }
 
         this.ending = [level, title]
-        note(screen === winningScreen ? 'win' : 'lose', ...this.ending)
+        // no time: the page was refreshed on the losing banner, this round is noted already
+        if (this.seconds !== undefined) note(screen === winningScreen ? 'win' : 'lose', ...this.ending, this.seconds)
 
         screen.querySelector('div').textContent = title
 
@@ -166,13 +168,18 @@ class Game {
 
     checkWin(mark, cell) {
 
-        if (mark === 'x' && document.querySelectorAll('.cell.x').length === 1) note('start', this.level)
+        if (mark === 'x' && document.querySelectorAll('.cell.x').length === 1) {
+            this.startedAt = Date.now()
+            note('start', this.level)
+        }
 
         const line = this.getWinningLine(mark, this.board.cells.indexOf(cell))
 
         if (!line) return mark === 'x' ? this.playBot() : undefined
 
         this.isOver = true
+
+        this.seconds = Math.round((Date.now() - this.startedAt) / 1000)
 
         if (mark === 'o') localStorage.setItem('lost', true)
 
