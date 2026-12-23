@@ -85,6 +85,25 @@ body {
     transform: translate(calc(var(--cell-size) * .64), calc(var(--cell-size) * .64));
 }
 
+#round {
+    position: relative;
+}
+
+#mute {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: clamp(16px, calc(var(--cell-size) * .6), 24px);
+    cursor: pointer;
+}
+
 /* the window onto the board: scrolls when the board is zoomed in */
 .board-view {
     grid-area: board;
