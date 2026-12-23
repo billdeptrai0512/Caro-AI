@@ -9,7 +9,7 @@ export function preloadAd() {
     video.load() // picks the file for the way the screen is held now
 }
 
-// plays a 7 second video and resolves when it is over; without a video the player does not wait
+// plays 3.5 seconds of video and resolves when it is over; without a video the player does not wait
 // ponytail: plays our own files, swap in the ad network's call when there is an account
 export async function showAd() {
 
@@ -20,14 +20,14 @@ export async function showAd() {
         new Promise(resolve => setTimeout(resolve, 3000)) // a slow network
     ])
 
-    let seconds = isPlaying ? 7 : 0
+    let seconds = isPlaying ? 3.5 : 0
 
     dialog.onclose = () => seconds && dialog.showModal() // Esc does not skip it
 
     while (seconds) {
-        timer.textContent = seconds
-        await new Promise(resolve => setTimeout(resolve, 1000))
-        if (!document.hidden) seconds-- // only counts while somebody can watch
+        timer.textContent = Math.ceil(seconds)
+        await new Promise(resolve => setTimeout(resolve, 500))
+        if (!document.hidden) seconds -= .5 // only counts while somebody can watch
     }
 
     timer.textContent = ''

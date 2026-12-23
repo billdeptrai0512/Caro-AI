@@ -93,6 +93,11 @@ export class Board {
 
     }
 
+    // glides to a cell that is out of sight; the board stays still when it can be seen
+    reveal(cell) {
+        cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+    }
+
     // two fingers or the mouse wheel zoom; one finger pans, which is the browser's own scrolling
     enableZoom() {
 
@@ -103,7 +108,7 @@ export class Board {
 
             e.preventDefault()
 
-            this.setZoom(this.zoom * Math.exp(-e.deltaY / 500), e.clientX, e.clientY)
+            this.setZoom(this.zoom * Math.exp(-e.deltaY / 1000), e.clientX, e.clientY)
 
         }, { passive: false })
 
@@ -199,13 +204,11 @@ export class Board {
 
         if (this.game.isOver || this.isWaiting || cell.matches('.x, .o')) return
 
-        const mark = this.game.playerOne.mark
-
-        this.displayMove(cell, mark)
+        this.displayMove(cell, 'x')
 
         this.isWaiting = true
 
-        await this.game.checkWin(mark, cell)
+        await this.game.checkWin('x', cell)
 
         this.isWaiting = false
 

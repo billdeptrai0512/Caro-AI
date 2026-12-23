@@ -344,13 +344,13 @@ function search(side, depth, alpha, beta, ply) {
 }
 
 // cells: the board row after row: 0 empty, 1 and 2 the players. Returns the index of the cell player 2 picks.
-export function findBestMove(cells, level = LEVELS.length, timeLimit = 500) {
+export function findBestMove(cells, level = LEVELS.length) {
     const side = 2, { depth: maxDepth, slip } = LEVELS[level - 1]
     load(cells)
     const toIndex = cell => (Math.floor(cell / WIDTH) - PAD) * SIZE + cell % WIDTH - PAD
     const marks = cells.filter(Boolean).length
     if (marks < 3) table.check.fill(0) // a new game: remember nothing of the last one, so a retry is as hard as the first try
-    deadline = performance.now() + timeLimit
+    deadline = performance.now() + 500
 
     const five = CELLS.find(cell => hasRank(side, cell, FIVE))
     if (five) return toIndex(five)

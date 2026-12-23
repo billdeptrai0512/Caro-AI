@@ -1,6 +1,7 @@
 import { Board, playSound } from "./board.js"
 import { preloadAd, showAd } from "./break.js"
-import { AIPlayer } from "./player.js"
+import { note } from "./diary.js"
+import { findBestMove } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, SIZE, findFive } from "./rules.js"
 
@@ -17,7 +18,6 @@ const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
-const levelNumber = document.querySelector('#level .number')
 const pips = document.querySelectorAll('.pips i')
 
 // the thumb and the confetti burst out above the banner, then take the place of the badge just won
@@ -30,34 +30,42 @@ function celebrate(pip) {
     pip.className = 'x won'
 }
 
-export class Game {
+class Game {
 
     isOver = false
     level = Math.min(pips.length, Math.max(1, localStorage.getItem('level') | 0)) // the bot gets harder with each one
-    playerOne = { mark: 'x' }
-    playerTwo = new AIPlayer('o')
 
     constructor() {
 
         this.board = new Board(this)
 
-        winningButton.addEventListener('click', () => this.restart())
+        winningButton.addEventListener('click', () => this.playOn())
 
         // an ad, then the lost level again; level 1 is free, so newcomers are not scared off
         losingButton.addEventListener('click', async () => {
-            if (this.level > 1) await showAd()
+            if (this.level > 1) {
+                note('ad', ...this.ending)
+                await showAd()
+            }
             localStorage.removeItem('lost')
-            this.restart()
+            this.playOn()
         })
 
         this.restart()
 
+        note('visit', this.level)
+
         // a refresh does not skip the ad
         if (localStorage.getItem('lost')) {
             this.isOver = true
-            this.endGame(this.playerTwo.mark)
+            this.endGame('o')
         }
 
+    }
+
+    playOn() {
+        note('next', ...this.ending)
+        this.restart()
     }
 
     restart() {
@@ -65,7 +73,7 @@ export class Game {
         // the levels won so far show their thumb
         pips.forEach((pip, i) => pip.className = i < this.level - 1 ? 'x' : i === this.level - 1 ? 'now' : '')
 
-        levelNumber.textContent = this.level
+        pips[0].parentElement.ariaLabel = `Level ${this.level}`
 
         winningScreen.classList.remove('show');
 
@@ -83,18 +91,17 @@ export class Game {
 
         // the easy levels answer at once: a short pause makes it feel like somebody is thinking
         const [move] = await Promise.all([
-            this.playerTwo.findBestMove(this.board.cells, this.level),
+            findBestMove(this.board.cells, this.level),
             new Promise(resolve => setTimeout(resolve, 500))
         ])
 
         const cell = this.board.cells[move]
 
-        this.board.displayMove(cell, this.playerTwo.mark)
+        this.board.displayMove(cell, 'o')
 
-        // bring the bot's move into sight
-        cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
+        this.board.reveal(cell)
 
-        this.checkWin(this.playerTwo.mark, cell)
+        this.checkWin('o', cell)
 
     }
 
@@ -107,7 +114,7 @@ export class Game {
 
         setTimeout(() => {
 
-            this.board.displayMove(this.board.middle, this.playerTwo.mark)
+            this.board.displayMove(this.board.middle, 'o')
 
             this.board.isWaiting = false
 
@@ -120,9 +127,9 @@ export class Game {
         let screen = winningScreen
         let title, label, notes
 
-        const pip = pips[this.level - 1]
+        const pip = pips[this.level - 1], level = this.level
 
-        if (winner === this.playerOne.mark) {
+        if (winner === 'x') {
 
             const isLast = this.level === pips.length
 
@@ -143,6 +150,9 @@ export class Game {
 
         }
 
+        this.ending = [level, title]
+        note(screen === winningScreen ? 'win' : 'lose', ...this.ending)
+
         screen.querySelector('div').textContent = title
 
         screen.querySelector('button').textContent = label
@@ -156,15 +166,18 @@ export class Game {
 
     checkWin(mark, cell) {
 
+        if (mark === 'x' && document.querySelectorAll('.cell.x').length === 1) note('start', this.level)
+
         const line = this.getWinningLine(mark, this.board.cells.indexOf(cell))
 
-        if (!line) return mark === this.playerOne.mark ? this.playBot() : undefined
+        if (!line) return mark === 'x' ? this.playBot() : undefined
 
         this.isOver = true
 
-        if (mark === this.playerTwo.mark) localStorage.setItem('lost', true)
+        if (mark === 'o') localStorage.setItem('lost', true)
 
-        this.board.show(line[2])
+        line[2].style.scrollMargin = 'calc(var(--cell-size) * 3.5)' // its neighbours have to be in sight too
+        this.board.reveal(line[2])
 
         this.board.highlightWinning(line).then(() => this.endGame(mark))
 
@@ -190,3 +203,5 @@ export class Game {
     }
 
 }
+
+new Game()
