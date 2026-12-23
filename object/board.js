@@ -1,7 +1,3 @@
-// phones held upright start zoomed in: bigger cells, and the board fills the screen from top to bottom
-// touch only: a mouse cannot pinch or swipe, so it always gets the whole board
-const phone = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)')
-
 let audio
 
 // notes one after the other; by default each one drops an octave, like a wooden "tock"
@@ -36,19 +32,7 @@ export class Board {
         this.game = game
         this.isWaiting = false // the bot has not replied yet
         this.enablePinch()
-        phone.addEventListener('change', () => this.resetView()) // phone was rotated
-    }
-
-    resetView() {
-
-        const board = document.getElementById('board')
-
-        this.setZoom(1)
-
-        if (phone.matches) this.setZoom((board.parentElement.clientHeight - 5) / board.offsetHeight) // 5: board shadow
-
-        this.cells[this.cells.length >> 1][7].scrollIntoView({ block: 'center', inline: 'center' })
-
+        matchMedia('(orientation: portrait)').addEventListener('change', () => this.setZoom(1)) // phone was rotated
     }
 
     // zoom 1 = the whole board fits; the point (x, y) of the screen stays in place
@@ -119,7 +103,7 @@ export class Board {
             }
         }
 
-        this.resetView()
+        this.setZoom(1)
 
     }
 
