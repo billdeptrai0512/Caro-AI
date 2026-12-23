@@ -74,7 +74,17 @@ export class Game {
     // the player opens the first round, then they take turns
     startGame() {
 
-        if ((pips.length - this.round) % 2) this.board.displayMove(this.cells[ROWS >> 1][COLUMNS >> 1], this.playerTwo.mark)
+        if ((pips.length - this.round) % 2 === 0) return
+
+        this.board.isWaiting = true // the player cannot move first
+
+        setTimeout(() => {
+
+            this.board.displayMove(this.cells[ROWS >> 1][COLUMNS >> 1], this.playerTwo.mark)
+
+            this.board.isWaiting = false
+
+        }, 1000)
 
     }
 
