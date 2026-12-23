@@ -3,8 +3,8 @@ import assert from 'node:assert'
 import { findBestMove } from './engine.js'
 
 // each row is drawn from the left, the rest of the board is empty: x is the player, o is the bot
-function play(rows) {
-    const cells = Array(225).fill(0)
+function play(rows, height = 15) {
+    const cells = Array(height * 15).fill(0)
     for (const [r, row] of Object.entries(rows)) [...row].forEach((mark, c) => { cells[r * 15 + c] = '.xo'.indexOf(mark) })
     const move = findBestMove(cells, 500)
     assert.equal(cells[move], 0, 'plays on an empty cell')
@@ -27,4 +27,7 @@ expect('makes an open four', { 7: '.....ooo', 9: '....xxx' }, '7,4', '7,8')
 // a closed three and an open two that meet in 7,6: a mark there would make a four and an open three
 expect('breaks a set up before it is complete', { 7: '..oxxx', 8: '.....oxo', 9: '....o.x' }, '7,6', '7,7', '6,6', '10,6', '5,6')
 play({})
+// the tall board of upright phones: the last rows are in play too
+assert.ok(['19,2', '19,7'].includes(play({ 19: '...oooo' }, 20)), 'wins on the last row')
+assert.equal(play({ 15: '.......o', 16: '.......o', 17: '.......o', 18: '.......o', 14: '.......x' }, 20), '19,7', 'wins down to the last row')
 console.log('ok')

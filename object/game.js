@@ -8,6 +8,10 @@ const DIRECTIONS = [
     [1, 1]   // Diagonal down-right
 ]
 
+// upright screens get a taller board; it keeps its shape if the phone is rotated later
+const ROWS = matchMedia('(orientation: portrait)').matches ? 20 : 15
+const COLUMNS = 15
+
 const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
 const winningButton = document.getElementById('winningButton')
@@ -25,7 +29,7 @@ export class Game {
 
     constructor() {
 
-        this.board = new Board(15, 15, this)
+        this.board = new Board(ROWS, COLUMNS, this)
 
         this.cells = this.board.cells
 
@@ -45,7 +49,7 @@ export class Game {
 
         this.isOver = false
 
-        this.board.createBoard(15, 15);
+        this.board.createBoard(ROWS, COLUMNS);
 
         this.startGame()
 
@@ -69,7 +73,7 @@ export class Game {
     // the player opens the first round (10), then they take turns
     startGame() {
 
-        if (this.round % 2) this.board.displayMove(this.cells[7][7], this.playerTwo.mark)
+        if (this.round % 2) this.board.displayMove(this.cells[ROWS >> 1][COLUMNS >> 1], this.playerTwo.mark)
 
     }
 

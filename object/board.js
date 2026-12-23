@@ -1,4 +1,4 @@
-// phones held upright start zoomed in: bigger cells, and the board fills the empty space
+// phones held upright start zoomed in: bigger cells, and the board fills the screen from top to bottom
 // touch only: a mouse cannot pinch or swipe, so it always gets the whole board
 const phone = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)')
 
@@ -62,9 +62,13 @@ export class Board {
 
     resetView() {
 
-        this.setZoom(phone.matches ? 1.5 : 1)
+        const board = document.getElementById('board')
 
-        this.cells[7][7].scrollIntoView({ block: 'center', inline: 'center' })
+        this.setZoom(1)
+
+        if (phone.matches) this.setZoom((board.parentElement.clientHeight - 5) / board.offsetHeight) // 5: board shadow
+
+        this.cells[this.cells.length >> 1][7].scrollIntoView({ block: 'center', inline: 'center' })
 
     }
 
@@ -118,6 +122,8 @@ export class Board {
         const board = document.getElementById('board')
 
         board.innerHTML = ''
+
+        document.documentElement.style.setProperty('--rows', row)
 
         for (let r = 0; r < row; r++) {
 

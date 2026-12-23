@@ -40,11 +40,11 @@ const ORDER = [0, 1, 6, 8, 40, 50, 1000, 100000]        // which moves to look a
 const WIN = 1e6
 const SURE = WIN - 1000                                  // above this, somebody wins by force
 
-const SIZE = 15, PAD = 5, WIDTH = SIZE + 2 * PAD         // walls around the board save bounds checks
+const COLUMNS = 15, MAX_ROWS = 20                        // the number of rows comes with each board
+const PAD = 5, WIDTH = COLUMNS + 2 * PAD                 // walls around the board save bounds checks
 const EMPTY = 0, OWN = 1, OPPONENT = 2, WALL = 3
 const STEPS = [1, WIDTH, WIDTH + 1, WIDTH - 1]
-const CELLS = []
-for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) CELLS.push((r + PAD) * WIDTH + c + PAD)
+let CELLS = []
 
 // ---- ranks of a line of 11 cells, the new mark in the middle ----
 
@@ -119,7 +119,7 @@ function getRanks(key) {
 
 // ---- position ----
 
-const board = new Uint8Array(WIDTH * WIDTH).fill(WALL)
+const board = new Uint8Array(WIDTH * (MAX_ROWS + 2 * PAD))
 const ranks = [null, new Uint8Array(board.length * 4), new Uint8Array(board.length * 4)] // by side, then cell * 4 + direction
 const count = [null, new Int32Array(8), new Int32Array(8)]                               // how many of each rank
 const toMove = [0, 0, 0], waiting = [0, 0, 0] // how good each side's shapes are if it moves now, or waits
@@ -182,6 +182,8 @@ function put(cell, mark) {
 }
 
 function load(cells) {
+    CELLS = cells.map((_, i) => (Math.floor(i / COLUMNS) + PAD) * WIDTH + i % COLUMNS + PAD)
+    board.fill(WALL)
     for (const cell of CELLS) board[cell] = EMPTY
     for (const side of [1, 2]) {
         ranks[side].fill(0)
@@ -238,7 +240,7 @@ function getBlocks(side) {
 function getAnswers(side) {
     const threat = ranks[3 - side].indexOf(OPEN_FOUR), step = STEPS[threat & 3], line = new Set()
     for (let i = -5; i <= 5; i++) line.add((threat >> 2) + i * step)
-    return getMoves(side, 225).filter(cell => line.has(cell) || hasRank(side, cell, FOUR))
+    return getMoves(side, CELLS.length).filter(cell => line.has(cell) || hasRank(side, cell, FOUR))
 }
 
 // ---- search ----
@@ -334,7 +336,7 @@ function search(side, depth, alpha, beta, ply) {
     return best
 }
 
-// cells: 225 numbers, row by row: 0 empty, 1 and 2 the players. Returns the index of the best cell for player 2.
+// cells: 15 numbers per row, up to 20 rows: 0 empty, 1 and 2 the players. Returns the index of the best cell for player 2.
 export function findBestMove(cells, timeLimit = 1000) {
     const side = 2
     load(cells)

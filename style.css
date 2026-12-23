@@ -15,8 +15,8 @@ body {
 }
 
 :root {
-    /* everything is sized in cells: board + status take 24 x 17 of them */
-    --fit-size: min(50px, 100vw / 24, 100dvh / 17);
+    /* everything is sized in cells: board + status take 24 of them across, and the rows + 2 down */
+    --fit-size: min(50px, 100vw / 24, 100dvh / (var(--rows, 15) + 2));
     --cell-size: var(--fit-size);
 }
 
@@ -205,11 +205,11 @@ body {
     border-top-right-radius: 5px;
 }
 
-.cell:nth-child(211) {
+.cell:nth-last-child(15) {
     border-bottom-left-radius: 5px;
 }
 
-.cell:nth-child(225) {
+.cell:last-child {
     border-bottom-right-radius: 5px;
 }
 
@@ -302,18 +302,17 @@ body {
     cursor: pointer;
 }
 
-/* Upright phones and tablets: status on top, board fills the width (16 x 23 cells) */
+/* Upright phones and tablets: a slim status bar, the board gets the rest of the screen */
 @media (orientation: portrait) {
     :root {
-        --fit-size: min(50px, 100vw / 15.75, 100dvh / 23);
+        --bar: 52px;
+        --fit-size: min(50px, 100vw / 15.5, (100dvh - var(--bar) - 5px) / (var(--rows, 20) + .5));
     }
 
     body {
         height: 100dvh;
-        grid-template: "status" auto "board" minmax(0, 1fr) / 100%;
+        grid-template: "status" var(--bar) "board" minmax(0, 1fr) / 100%;
         place-content: normal;
-        gap: calc(var(--cell-size) * .5);
-        padding-top: calc(var(--cell-size) * .5);
     }
 
     .board-view {
@@ -330,19 +329,50 @@ body {
         position: relative;
         display: flex;
         justify-content: space-between;
-        width: calc(var(--cell-size) * 15.5);
-        height: auto;
+        align-items: center;
+        width: 100%;
         margin-left: 0;
+        padding: 0 8px;
     }
 
     .status .small-board {
+        display: flex;
+        align-items: center;
         width: auto;
+        height: auto;
+    }
+
+    .status .small-board .round#text,
+    .status .small-board .points#text,
+    .status .small-board .round#number,
+    .status .small-board .points#number {
+        width: auto;
+        height: 34px;
+        padding: 0 10px;
+    }
+
+    .status .small-board .round#text,
+    .status .small-board .points#text {
+        font-size: 14px;
+        border-radius: 10px 0 0 10px;
+    }
+
+    .status .small-board .round#number,
+    .status .small-board .points#number {
+        font-size: 20px;
+        border-radius: 0 10px 10px 0;
     }
 
     .status .small-board img {
         position: absolute;
         top: 50%;
         left: 50%;
+        width: 44px;
+        height: 44px;
         transform: translate(-50%, -50%);
+    }
+
+    #mute {
+        position: static;
     }
 }
