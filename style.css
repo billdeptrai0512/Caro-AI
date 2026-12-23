@@ -4,25 +4,25 @@
 
 body {
     margin: 0;
-    width: 100vw;
-    height: 100vh;
-    background-image: url('./image/caro-background.png');
+    min-height: 100dvh;
+    background-image: url('./image/caro-background.jpg');
     background-size: cover;
     background-position: center;
-    display: flex;
-    justify-content: center;
-    align-content: center;
-    align-items: center;
+    display: grid;
+    grid-template-areas: "board status";
+    place-content: center;
+    place-items: center;
 }
 
 :root {
-    --cell-size: 50px;
-    --mark-size: calc(var(--cell-size) * .9);
+    /* everything is sized in cells: board + status take 24 x 17 of them */
+    --fit-size: min(50px, 100vw / 24, 100dvh / 17);
+    --cell-size: var(--fit-size);
 }
 
 .status {
+    grid-area: status;
     display: grid;
-    flex-direction: column;
     justify-content: center;
     width: calc(var(--cell-size) * 5);
     height: calc(var(--cell-size) * 16);
@@ -45,7 +45,7 @@ body {
     width: calc(var(--cell-size) * 5);
     height: calc(var(--cell-size) * 1.5);
     align-items: center;
-    font-size: 2.5rem;
+    font-size: calc(var(--cell-size) * .8);
     font-weight: bold;
     color: #FFFFFF;
 }
@@ -69,7 +69,7 @@ body {
     width: calc(var(--cell-size) * 5);
     height: calc(var(--cell-size) * 4);
     align-items: center;
-    font-size: 8rem;
+    font-size: calc(var(--cell-size) * 2.5);
     font-weight: bold;
     background-color: hsla(0, 100%, 90%, 0.15);
     color: #FFFFFF;
@@ -84,23 +84,34 @@ body {
 .status .small-board img {
     width: calc(var(--cell-size) * 4.5);
     height: calc(var(--cell-size) * 4.5);
-    transform: translate(2rem, 2rem);
+    transform: translate(calc(var(--cell-size) * .64), calc(var(--cell-size) * .64));
+}
+
+/* the window onto the board: scrolls when the board is zoomed in */
+.board-view {
+    grid-area: board;
+    display: flex;
+    max-width: calc(100vw - var(--cell-size) * 7.5);
+    max-height: 100dvh;
+    padding-bottom: 5px; /* board shadow */
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    touch-action: pan-x pan-y; /* pinch is handled in board.js */
 }
 
 .board {
-    width: calc(var(--cell-size) * 16);
-    height: calc(var(--cell-size) * 16);
+    --cell-size: calc(var(--fit-size) * var(--zoom, 1));
+    --mark-size: calc(var(--cell-size) * .9);
+    flex: none;
+    margin: auto;
+    padding: calc(var(--cell-size) * .5);
     display: grid;
-    justify-content: center;
-    align-content: center;
-    align-items: center;
     grid-template-columns: repeat(15, auto);
     background: linear-gradient(to bottom, #c9798a, #6960a4);
-    padding: 2em;
     border-radius: 15px;
     box-shadow: 1px 5px #473569;
-    position: relative;
-    z-index: 1;
+    -webkit-tap-highlight-color: transparent;
 }
 
 .cell.x::before, 
@@ -121,6 +132,7 @@ body {
     align-items: center;
     position: relative;
     cursor: pointer;
+    scroll-margin: var(--cell-size);
     background-color: #ecebf4;
 }
 
@@ -135,42 +147,34 @@ body {
 }
 
 .cell.x::before,
-.cell.x::after,
-.board.x .cell:not(.x):not(.o):hover::before,
-.board.x .cell:not(.x):not(.o):hover::after {
+.cell.x::after {
     content: '';
     position: absolute;
     width: calc(var(--mark-size) * .15);
     height: var(--mark-size);
 }
 
-.cell.x::before,
-.board.x .cell:not(.x):not(.o):hover::before {
+.cell.x::before {
     transform: rotate(45deg);
 }
 
-.cell.x::after,
-.board.x .cell:not(.x):not(.o):hover::after {
+.cell.x::after {
     transform: rotate(-45deg);
 }
 
 .cell.o::before,
-.cell.o::after,
-.board.o .cell:not(.x):not(.o):hover::before,
-.board.o .cell:not(.x):not(.o):hover::after {
+.cell.o::after {
     content: '';
     position: absolute;
     border-radius: 50%;
 }
 
-.cell.o::before,
-.board.o .cell:not(.x):not(.o):hover::before {
+.cell.o::before {
     width: var(--mark-size);
     height: var(--mark-size);
 }
 
-.cell.o::after,
-.board.o .cell:not(.x):not(.o):hover::after {
+.cell.o::after {
     width: calc(var(--mark-size) * .7);
     height: calc(var(--mark-size) * .7);
     background-color: white;
@@ -196,69 +200,73 @@ body {
     background-color: #cdcbe7;
 }
 
-.ending-screen#winning,
-.ending-screen#losing {
+.ending-screen {
     display: none;
-    position: absolute;
-    transform: translate(-21.6%, -28%);
+    grid-area: board;
+    position: relative;
     z-index: 10;
     width: calc(var(--cell-size) * 15);
-    height: auto;
     justify-content: center;
     flex-direction: column;
     align-items: center;
     gap: var(--cell-size);
 }
 
-.ending-screen.show#winning,
-.ending-screen.show#losing {
+.ending-screen.show {
     display: flex;
 }
 
-.winning-message {
-    display: flex;
-    width: calc(var(--cell-size) * 15);
-    height: calc(var(--cell-size) * 3);
-    justify-content: center;
-    align-items: center;
-    font-size: 3.5rem;
-    font-weight: bold;
-    color: white;
-    flex-direction: column;
-    background: linear-gradient(to bottom, #b70e21, #890917);
-    gap: 0.75rem;
-}
-
+.winning-message,
 .losing-message {
     display: flex;
     width: calc(var(--cell-size) * 15);
     height: calc(var(--cell-size) * 3);
     justify-content: center;
     align-items: center;
-    font-size: 2.5rem;
     font-weight: bold;
     color: white;
     flex-direction: column;
+    gap: calc(var(--cell-size) * .2);
+}
+
+.winning-message {
+    font-size: var(--cell-size);
+    background: linear-gradient(to bottom, #b70e21, #890917);
+}
+
+.losing-message {
+    font-size: calc(var(--cell-size) * .8);
     background: #5A5A5A;
-    gap: 0.75rem;
+}
+
+/* decorations centered on the message banner, never catching taps */
+.ending-screen .img {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: calc(var(--cell-size) * 3);
+    pointer-events: none;
+}
+
+.ending-screen .img img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
 }
 
 .ending-screen .img #respect {
-    width: 15rem;
-    height: 15rem;
-    transform: translate(-45%, 101%);
+    left: calc(var(--cell-size) * 2);
+    width: calc(var(--cell-size) * 4);
 }
 
 .ending-screen .img #fired {
-    width: 20rem;
-    height: 20rem;
-    transform: translate(-35%, 80%);
+    width: calc(var(--cell-size) * 6.5);
+    height: calc(var(--cell-size) * 6.5);
 }
 
 .ending-screen .img #lose {
-    width: 40rem;
-    height: 8rem;
-    transform: translate(0%, 120%);
+    width: calc(var(--cell-size) * 12);
 }
 
 .restartButton {
@@ -266,8 +274,9 @@ body {
     border: none;
     border-radius: 25px;
     color: #f8d7f8;
-    padding: 15px 30px;
-    font-size: 24px;
+    padding: 12px 30px;
+    min-height: 44px;
+    font-size: clamp(16px, calc(var(--cell-size) * .48), 24px);
     font-weight: bold;
     box-shadow: 0px 4px 15px rgba(0, 0, 0, 0.2),
                 inset 0px -5px 10px rgba(0, 0, 0, 0.3),
@@ -277,317 +286,47 @@ body {
     transition: all 0.3s ease;
 }
 
-/* Media queries for responsiveness */
-
-/* Small Mobile Devices (up to 400px) */
-@media (max-width: 400px) {
+/* Upright phones and tablets: status on top, board fills the width (16 x 23 cells) */
+@media (orientation: portrait) {
     :root {
-        --cell-size: 20px;
-        --mark-size: calc(var(--cell-size) * .9);
+        --fit-size: min(50px, 100vw / 15.75, 100dvh / 23);
     }
 
     body {
-        flex-direction: column-reverse;
+        height: 100dvh;
+        grid-template: "status" auto "board" minmax(0, 1fr) / 100%;
+        place-content: normal;
+        gap: calc(var(--cell-size) * .5);
+        padding-top: calc(var(--cell-size) * .5);
     }
 
-    .status {
-        display: flex;
-        flex-direction: row;
-        width: calc(var(--cell-size) * 16);
-        height: calc(var(--cell-size) * 10);
-        margin-left: 0;
-        gap: 7.5rem;
-    }
-
-    .status #points {
-        transform: translate(0, -2.7rem);
-    }
-
-    .status #points img {
-        transform: translate(-6.3rem, 6.5rem);
-    }
-
-    .status .small-board .round#text,
-    .status .small-board .points#text {
-        font-size: calc(var(--cell-size) * 0.8);
-    }
-
-    .status .small-board .round#number,
-    .status .small-board .points#number {
-        font-size: calc(var(--cell-size) * 2.5);
+    .board-view {
+        width: 100%;
+        height: 100%;
+        max-width: none;
     }
 
     .board {
-        grid-template-columns: repeat(15, var(--cell-size));
-        padding: 0.75em;
-    }
-
-    .ending-screen#winning,
-    .ending-screen#losing {
-        transform: translate(0, 0);
-        width: calc(var(--cell-size) * 16);
-    }
-
-    .ending-screen .img #respect {
-        height: 5rem;
-        width: 5rem;
-        transform: translate(-1.5rem, 6.5rem);
-    }
-
-    .ending-screen .img #fired {
-        width: 8rem;
-        height: 8rem;
-        transform: translate(-35%, 90%);
-    }
-
-    .ending-screen .img #lose {
-        width: 15rem;
-        height: 3rem;
-        transform: translate(0%, 140%);
-    }
-
-    .winning-message,
-    .losing-message {
-        font-size: 1rem;
-    }
-
-    #winningButton, #losingButton {
-        font-size: 1rem;
-        padding: 5px 10px;
-    }
-}
-
-/* Tablets and Small Devices (401px to 768px) */
-@media (min-width: 401px) and (max-width: 767px) {
-    :root {
-        --cell-size: 25px;
-        --mark-size: calc(var(--cell-size) * .9);
-    }
-
-    body {
-        flex-direction: column-reverse;
+        padding: calc(var(--cell-size) * .25);
     }
 
     .status {
+        position: relative;
         display: flex;
-        flex-direction: row;
-        width: calc(var(--cell-size) * 16);
-        height: calc(var(--cell-size) * 8);
+        justify-content: space-between;
+        width: calc(var(--cell-size) * 15.5);
+        height: auto;
         margin-left: 0;
-        gap: 8.5rem;
     }
 
-    .status #points {
-        transform: translate(0, -3.15rem);
+    .status .small-board {
+        width: auto;
     }
 
-    .status #points img {
-        transform: translate(-7.5rem, 7.5rem);
-    }
-
-    .status .small-board .round#text,
-    .status .small-board .points#text {
-        font-size: calc(var(--cell-size) * 0.8);
-    }
-
-    .status .small-board .round#number,
-    .status .small-board .points#number {
-        font-size: calc(var(--cell-size) * 2.5);
-    }
-
-    .board {
-        grid-template-columns: repeat(15, var(--cell-size));
-        padding: 0.75em;
-    }
-
-    .ending-screen#winning,
-    .ending-screen#losing {
-        transform: translate(0, 0);
-        width: calc(var(--cell-size) * 16);
-    }
-
-    .ending-screen .img #respect {
-        height: 5rem;
-        width: 5rem;
-        transform: translate(-1.5rem, 6.5rem);
-    }
-
-    .ending-screen .img #fired {
-        width: 8rem;
-        height: 8rem;
-        transform: translate(-35%, 90%);
-    }
-
-    .ending-screen .img #lose {
-        width: 15rem;
-        height: 3rem;
-        transform: translate(0%, 140%);
-    }
-
-    .winning-message,
-    .losing-message {
-        font-size: 1rem;
-    }
-
-    #winningButton, #losingButton {
-        font-size: 1rem;
-        padding: 5px 10px;
-    }
-}
-
-@media (width: 768px) {
-    :root {
-        --cell-size: 30px; /* Adjust cell size specifically for 768px width */
-        --mark-size: calc(var(--cell-size) * .9);
-    }
-
-    body {
-        flex-direction: column-reverse;
-        background-size: cover; /* Ensure the background covers the screen properly */
-    }
-
-    .status {
-        display: flex;
-        flex-direction: row;
-        width: calc(var(--cell-size) * 16);
-        height: calc(var(--cell-size) * 9); /* Adjust height for this width */
-        margin-left: 0;
-        gap: 10rem; /* Adjust gap between elements */
-    }
-
-    .status #points {
-        transform: translate(0, -4rem); /* Adjust positioning */
-    }
-
-    .status #points img {
-        transform: translate(-8.75rem, 9rem); /* Adjust image positioning */
-    }
-
-    .status .small-board .round#text,
-    .status .small-board .points#text {
-        font-size: calc(var(--cell-size) * 0.9); /* Slightly larger text for better visibility */
-    }
-
-    .status .small-board .round#number,
-    .status .small-board .points#number {
-        font-size: calc(var(--cell-size) * 2.7); /* Adjust number size */
-    }
-
-    .board {
-        grid-template-columns: repeat(15, var(--cell-size));
-        padding: 1em; /* Slightly more padding for better layout */
-    }
-
-    .ending-screen#winning,
-    .ending-screen#losing {
-        transform: translate(0, 0);
-        width: calc(var(--cell-size) * 15); /* Adjust screen size */
-    }
-
-    .ending-screen .img #respect {
-        height: 8rem;
-        width: 8rem;
-        transform: translate(-3rem, 9rem); /* Adjust image positioning */
-    }
-
-    .ending-screen .img #fired {
-        width: 12rem;
-        height: 12rem;
-        transform: translate(-35%, 90%); /* Adjust image positioning */
-    }
-
-    .ending-screen .img #lose {
-        width: 25rem;
-        height: 5rem;
-        transform: translate(0%, 140%); /* Adjust image positioning */
-    }
-
-    .winning-message,
-    .losing-message {
-        font-size: 1.5rem; /* Font size adjustment for better visibility */
-    }
-
-    #winningButton, #losingButton {
-        font-size: 1.5rem;
-        padding: 8px 15px; /* Adjust button padding and font size */
-    }
-}
-
-
-/* Larger Tablets and Small Desktops (769px to 1024px) */
-@media (min-width: 769px) and (max-width: 1024px) {
-    :root {
-        --cell-size: 45px;
-        --mark-size: calc(var(--cell-size) * .9);
-    }
-
-    body {
-        flex-direction: column-reverse;
-    }
-
-    .status {
-        display: flex;
-        flex-direction: row;
-        width: calc(var(--cell-size) * 16);
-        height: calc(var(--cell-size) * 8);
-        margin-left: 0;
-        gap: 14rem;
-    }
-
-    .status #points {
-        transform: translate(0, -6.2rem);
-    }
-
-    .status #points img {
-        transform: translate(-13.5rem, 13.5rem);
-    }
-
-    .status .small-board .round#text,
-    .status .small-board .points#text {
-        font-size: calc(var(--cell-size) * 0.8);
-    }
-
-    .status .small-board .round#number,
-    .status .small-board .points#number {
-        font-size: calc(var(--cell-size) * 2.5);
-    }
-
-    .board {
-        grid-template-columns: repeat(15, var(--cell-size));
-        padding: 0.75em;
-    }
-
-    .ending-screen#winning,
-    .ending-screen#losing {
-        transform: translate(0, 0);
-        width: calc(var(--cell-size) * 16);
-    }
-
-    .ending-screen .img #respect {
-        height: 10rem;
-        width: 10rem;
-        transform: translate(-3.5rem, 11.5rem);
-    }
-
-    .ending-screen .img #fired {
-        width: 14rem;
-        height: 14rem;
-        transform: translate(-35%, 90%);
-    }
-
-    .ending-screen .img #lose {
-        width: 30rem;
-        height: 6rem;
-        transform: translate(0%, 140%);
-    }
-
-    .winning-message,
-    .losing-message {
-        font-size: 2rem;
-    }
-
-    #winningButton, #losingButton {
-        font-size: 2rem;
-        padding: 5px 10px;
+    .status .small-board img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
     }
 }

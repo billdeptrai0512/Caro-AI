@@ -1,15 +1,73 @@
+// phones held upright start zoomed in: bigger cells, and the board fills the empty space
+// touch only: a mouse cannot pinch or swipe, so it always gets the whole board
+const phone = matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)')
+
 export class Board {
     constructor(row, column, game) {
         this.cells = []
-        this.self = this.createBoard(row, column)
+        this.createBoard(row, column)
         this.game = game
+        this.isWaiting = false // the bot has not replied yet
+        this.enablePinch()
+        phone.addEventListener('change', () => this.resetView()) // phone was rotated
+    }
+
+    resetView() {
+
+        this.setZoom(phone.matches ? 1.5 : 1)
+
+        this.cells[7][7].scrollIntoView({ block: 'center', inline: 'center' })
+
+    }
+
+    // zoom 1 = the whole board fits; the point (x, y) of the screen stays in place
+    setZoom(zoom, x = innerWidth / 2, y = innerHeight / 2) {
+
+        const board = document.getElementById('board')
+        const view = board.parentElement
+        const before = board.getBoundingClientRect()
+
+        this.zoom = Math.min(3, Math.max(1, zoom))
+
+        board.style.setProperty('--zoom', this.zoom)
+
+        const after = board.getBoundingClientRect()
+
+        view.scrollLeft += after.left + (x - before.left) / before.width * after.width - x
+        view.scrollTop += after.top + (y - before.top) / before.height * after.height - y
+
+    }
+
+    // two fingers zoom; one finger pans, which is the browser's own scrolling
+    enablePinch() {
+
+        const view = document.getElementById('board').parentElement
+        let lastDistance = 0
+
+        view.addEventListener('touchstart', () => lastDistance = 0, { passive: true })
+
+        view.addEventListener('touchmove', (e) => {
+
+            if (e.touches.length !== 2) return
+
+            if (e.cancelable) e.preventDefault()
+
+            const [a, b] = e.touches
+            const distance = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+
+            if (lastDistance) {
+                this.setZoom(this.zoom * distance / lastDistance, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)
+            }
+
+            lastDistance = distance
+
+        }, { passive: false })
+
     }
 
     createBoard(row, column) {
 
         const board = document.getElementById('board')
-
-        console.log(board)
 
         board.innerHTML = ''
 
@@ -27,9 +85,9 @@ export class Board {
                 
             }
         }
-        
-        return board
-        
+
+        this.resetView()
+
     }
 
     createCell(row, column) {
@@ -38,12 +96,10 @@ export class Board {
 
         cell.classList.add("cell")
 
-        // cell.setAttribute("data-cell", ""); content
-
         cell.setAttribute("row", row);
         cell.setAttribute("column", column);
 
-        cell.addEventListener('click', (e) => this.handleClick(e) , { once: true})
+        cell.addEventListener('click', (e) => this.handleClick(e))
 
         return cell
 
@@ -51,31 +107,14 @@ export class Board {
 
     cancelCells() {
 
-        for (let r = 0; r < 15; r++) {
-
-            for (let c = 0; c < 15; c++) {
-
-                this.cells[r][c].style.cursor = 'not-allowed'
-                
-            }
-        }
+        this.cells.flat().forEach(cell => cell.style.cursor = 'not-allowed')
 
     }
 
     isFull() {
 
-        for (let row = 0; row < this.cells.length; row++) {
+        return this.cells.flat().every(cell => cell.matches('.x, .o'))
 
-            for (let col = 0; col < this.cells[row].length; col++) {
-
-                if (!this.cells[row][col].classList.contains('x') && 
-                    !this.cells[row][col].classList.contains('o')) {
-                    return false;
-                }
-
-            }
-        }
-        return true;
     }
 
     displayMove(cell, mark) {
@@ -96,16 +135,7 @@ export class Board {
 
     cleanLastHighLight() {
 
-        for (let r = 0; r < 15; r++) {
-
-            for (let c = 0; c < 15; c++) {
-
-                if (this.cells[r][c].classList.contains('highlight')) {
-                    this.cells[r][c].classList.remove('highlight')
-                }
-                
-            }
-        }
+        this.cells.flat().forEach(cell => cell.classList.remove('highlight'))
 
     }
 
@@ -117,7 +147,7 @@ export class Board {
 
     async handleClick(e) {
 
-        if (this.game.isOver) {
+        if (this.game.isOver || this.isWaiting) {
             return
         }
 
@@ -131,14 +161,15 @@ export class Board {
 
         this.displayMove(cell, mark)
 
-        await new Promise(resolve => setTimeout(resolve, 0));
+        this.isWaiting = true
 
-        return this.game.checkWin(mark, cell)
-        
+        // let the browser paint the player's mark before the bot starts thinking
+        await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))
+
+        await this.game.checkWin(mark, cell)
+
+        this.isWaiting = false
+
     }
 
-
-
 }
-
-

@@ -74,27 +74,6 @@ export class Game {
 
     }
 
-    makeMove(board, row, col, mark) {
-
-        const cell = board[row][col]
-
-        if (!cell.classList.contains('x') && !cell.classList.contains('o')) {
-
-            this.board.highlight(cell)
-
-            return cell.classList.add(mark);
-        }
-
-    }
-
-    removeMark(board, row, col, mark) {
-
-        const cell = board[row][col]
-
-        return cell.classList.remove(mark);
-
-    }
-
     async switchTurn() {
 
         this.currentPlayer = this.currentPlayer === this.playerOne ? this.playerTwo : this.playerOne
@@ -105,15 +84,14 @@ export class Game {
 
             const bestMove = await this.playerTwo.findBestMove(this.cells)
 
-            if (bestMove) {
+            const cell = this.cells[bestMove[1][0]][bestMove[1][1]]
 
-                const cell = this.cells[bestMove[1][0]][bestMove[1][1]]
+            this.board.displayMove(cell, mark)
 
-                this.board.displayMove(cell, mark)
+            // when zoomed in, bring the bot's move into sight
+            cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
 
-                this.checkWin(mark, cell)
-
-            }
+            this.checkWin(mark, cell)
 
         } 
 
@@ -127,7 +105,7 @@ export class Game {
 
         if (this.firstPlayer2Move === this.playerTwo) {
 
-            this.makeMove(this.cells, 7, 7, this.firstPlayer2Move.mark)
+            this.board.displayMove(this.cells[7][7], this.firstPlayer2Move.mark)
 
             return this.switchTurn()
 
@@ -191,6 +169,8 @@ export class Game {
         this.isOver = true
 
         this.board.cancelCells()
+
+        this.board.setZoom(1) // show the whole board
 
         if (line) this.board.highlightWinning(line)
 

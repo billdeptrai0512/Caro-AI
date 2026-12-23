@@ -49,15 +49,7 @@ export class AIPlayer extends Player {
 
     findBestMove(board) {
 
-        console.time("Find Best Move Time");
-
-        const bestMove = this.minimax(board, 2, -Infinity, Infinity, false)
-
-        console.log(`${bestMove[1]} have ${bestMove[0]}`)
-
-        console.timeEnd("Find Best Move Time");
-
-        return bestMove
+        return this.minimax(board, 2, -Infinity, Infinity, false)
 
     }
 
@@ -71,22 +63,18 @@ export class AIPlayer extends Player {
 
         const possibleMoves = this.getPossibleMoves(board)
 
-        console.log(possibleMoves)
-
         const mark = isMaximizingPlayer ? 'x' : 'o'
         let best = isMaximizingPlayer ? -Infinity : Infinity
         let bestMove = possibleMoves[0]
 
         for (const [x, y] of possibleMoves) {
 
-            this.game.makeMove(board, x, y, mark);
+            board[x][y].classList.add(mark);
             // a winning move ends the line, so the opponent never gets to "reply"
             const [evaluate] = this.game.getWinningLine(mark, x, y)
                 ? [isMaximizingPlayer ? 1e12 : -1e12]
                 : this.minimax(board, depth - 1, alpha, beta, !isMaximizingPlayer)
-            this.game.removeMark(board, x, y, mark);
-
-            console.log(`Depth: ${depth}, Move: [${x}, ${y}], Eval: ${evaluate}, Alpha: ${alpha}, Beta: ${beta}`);
+            board[x][y].classList.remove(mark);
 
             if (isMaximizingPlayer ? evaluate > best : evaluate < best) {
                 best = evaluate
