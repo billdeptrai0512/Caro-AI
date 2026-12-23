@@ -17,12 +17,13 @@ const losingScreen = document.getElementById('losing');
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
 const roundNumber = document.querySelector('#number.round')
+const pips = document.querySelectorAll('.pips i')
 const pointsNumber = document.querySelector('#number.points')
 
 export class Game {
 
     isOver = false
-    round = 10
+    round = pips.length // rounds left, this one included
     points = 0
     playerOne = { mark: 'x' }
     playerTwo = new AIPlayer('o')
@@ -70,10 +71,10 @@ export class Game {
 
     }
 
-    // the player opens the first round (10), then they take turns
+    // the player opens the first round, then they take turns
     startGame() {
 
-        if (this.round % 2) this.board.displayMove(this.cells[ROWS >> 1][COLUMNS >> 1], this.playerTwo.mark)
+        if ((pips.length - this.round) % 2) this.board.displayMove(this.cells[ROWS >> 1][COLUMNS >> 1], this.playerTwo.mark)
 
     }
 
@@ -101,11 +102,13 @@ export class Game {
 
         }
 
+        pips[pips.length - this.round].className = winner || 'draw'
+
         this.round -= 1
 
         this.points += points
 
-        roundNumber.textContent = this.round
+        roundNumber.textContent = Math.min(pips.length - this.round + 1, pips.length) // this.round counts down, people count up
 
         pointsNumber.textContent = this.points
 

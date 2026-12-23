@@ -337,7 +337,7 @@ function search(side, depth, alpha, beta, ply) {
 }
 
 // cells: 15 numbers per row, up to 20 rows: 0 empty, 1 and 2 the players. Returns the index of the best cell for player 2.
-export function findBestMove(cells, timeLimit = 1000) {
+export function findBestMove(cells, timeLimit = 500) {
     const side = 2
     load(cells)
     deadline = performance.now() + timeLimit
