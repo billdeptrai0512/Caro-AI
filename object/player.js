@@ -13,46 +13,9 @@ export class AIPlayer extends Player {
         this.game = null
     }
 
-    pickRandomWiningLine() {
-
-        let winningLine = [
-            "Để tôi đoán, bạn đang giả vờ thua để tôi mất cảnh giác?",
-            "Bạn vừa thua kìa, chắc mạng lag đúng không?",
-            "Thua rồi à? Chắc do game bug chứ không phải tại bạn đâu, đúng không?",
-            "Bạn thua nhanh thế, có phải bạn đang vội đi đâu không?"
-        ]
-
-        let randomIndex = Math.floor(Math.random() * winningLine.length);
-
-        return winningLine[randomIndex]
-
-    }
-
     getGame (game) {
         return this.game = game
     }
-
-    // async takeTurn() {
-
-    //     const bestMove = await this.findBestMove(this.cells)
-
-    //     if (bestMove) {
-
-    //         this.display_AIMove(bestMove[1])
-
-    //         const AIwinning = this.game.checkWin(this.currentPlayer.mark, bestMove[1])
-
-    //         if (AIwinning) {
-
-    //                 return setTimeout(() => this.game.restartGame(AIwinning), 1500)
-                    
-    //         } 
-
-    //     }
-            
-    //     this.currentPlayer = this.playerOne
-
-    // }
 
     getPossibleMoves(board) {
 
@@ -84,14 +47,6 @@ export class AIPlayer extends Player {
         return Array.from(moves).map(move => move.split(',').map(Number));;
     }
 
-    // evaluateMove(board, move, isMaximizingPlayer) {
-    //     const [x, y] = move;
-    //     this.game.makeMove(board, x, y, isMaximizingPlayer ? 'x' : 'o');
-    //     const score = this.game.evaluate();
-    //     this.game.removeMark(board, x, y, isMaximizingPlayer ? 'x' : 'o');
-    //     return score;
-    // }
-
     findBestMove(board) {
 
         console.time("Find Best Move Time");
@@ -118,70 +73,34 @@ export class AIPlayer extends Player {
 
         console.log(possibleMoves)
 
-        // const possibleMoves = this.getPossibleMoves(board).sort((a,b) => {
-        //     return this.evaluateMove(board, b, isMaximizingPlayer) - this.evaluateMove(board, a, isMaximizingPlayer);
-        // })
+        const mark = isMaximizingPlayer ? 'x' : 'o'
+        let best = isMaximizingPlayer ? -Infinity : Infinity
+        let bestMove = possibleMoves[0]
 
-        if (isMaximizingPlayer) {
-            let maxEval = -Infinity;    
-            let bestMove = possibleMoves[0]
-            
-            for (const move of possibleMoves) {
-                let x = move[0]
-                let y = move[1]
+        for (const [x, y] of possibleMoves) {
 
-                this.game.makeMove(board, x, y, 'x');
-                let [evaluate, m] = this.minimax(board, depth - 1, alpha, beta, false)
-                this.game.removeMark(board, x, y, 'x');
+            this.game.makeMove(board, x, y, mark);
+            // a winning move ends the line, so the opponent never gets to "reply"
+            const [evaluate] = this.game.getWinningLine(mark, x, y)
+                ? [isMaximizingPlayer ? 1e12 : -1e12]
+                : this.minimax(board, depth - 1, alpha, beta, !isMaximizingPlayer)
+            this.game.removeMark(board, x, y, mark);
 
-                console.log(`Depth: ${depth}, Move: [${x}, ${y}], Eval: ${evaluate}, Alpha: ${alpha}, Beta: ${beta}`);
+            console.log(`Depth: ${depth}, Move: [${x}, ${y}], Eval: ${evaluate}, Alpha: ${alpha}, Beta: ${beta}`);
 
-                if (evaluate > maxEval) {
-                    maxEval = evaluate
-                    bestMove = [x, y]
-                }
-
-                alpha = Math.max(alpha, evaluate);
-                
-                if (beta <= alpha) break;
+            if (isMaximizingPlayer ? evaluate > best : evaluate < best) {
+                best = evaluate
+                bestMove = [x, y]
             }
 
-            const result = [maxEval, bestMove];
+            if (isMaximizingPlayer) alpha = Math.max(alpha, evaluate)
+            else beta = Math.min(beta, evaluate)
 
-            return result
-            
-    
-        } else {
-            let minEval = Infinity; 
-            let bestMove = possibleMoves[0]
-            
-            for (const move of possibleMoves) {
-                let x = move[0]
-                let y = move[1]
-                this.game.makeMove(board, x, y, 'o');
-                let [evaluate, m] = this.minimax(board, depth - 1, alpha, beta, true)
-                this.game.removeMark(board, x, y, 'o');
-
-                console.log(`Depth: ${depth}, Move: [${x}, ${y}], Eval: ${evaluate}, Alpha: ${alpha}, Beta: ${beta}`);
-
-                if (evaluate < minEval) {
-                    minEval = evaluate
-                    bestMove = [x, y]
-                }
-
-                beta = Math.min(beta, evaluate);
-                
-                if (beta <= alpha) break;
-            }
-
-            const result = [minEval, bestMove];;
-
-            return result;
-            
+            if (beta <= alpha) break;
         }
-        
+
+        return [best, bestMove]
+
     }
 
 }
-
-

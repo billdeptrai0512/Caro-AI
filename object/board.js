@@ -62,29 +62,6 @@ export class Board {
 
     }
 
-    isClear() {
-
-        let array = []
-
-        for (let r = 0; r < 15; r++) {
-
-            for (let c = 0; c < 15; c++) {
-
-                if (this.cells[r][c].classList.contains('x') || this.cells[r][c].classList.contains('o')) {
-                    array.push(this.cells[r][c])
-                }
-                
-            }
-        }
-
-        if (array.length !== 0) {
-            return false
-        }
-
-        return true
-
-    }
-
     isFull() {
 
         for (let row = 0; row < this.cells.length; row++) {
@@ -134,18 +111,7 @@ export class Board {
 
     highlightWinning(array) {
 
-        let index = 0
-
-        const intervalID = setInterval(() => {
-            if (index < 4) {
-                array[index].classList.add('highlight')
-                index++
-            } else {
-                clearInterval(intervalID)
-            }
-        }, 300)
-
-        return
+        array.forEach((cell, i) => setTimeout(() => cell.classList.add('highlight'), 200 * (i + 1)))
 
     }
 
