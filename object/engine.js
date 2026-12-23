@@ -3,6 +3,8 @@
 // For every empty cell, each side and each of the 4 directions, it remembers what
 // a mark there would make (RANK). Everything else is read from those ranks.
 
+import { EMPTY, OWN, OPPONENT, WALL, findFive } from './rules.js'
+
 const FIVE = 7      // wins now
 const OPEN_FOUR = 6 // wins next turn, whatever the opponent plays
 const FOUR = 5      // the opponent must answer
@@ -42,26 +44,17 @@ const SURE = WIN - 1000                                  // above this, somebody
 
 const COLUMNS = 15, MAX_ROWS = 20                        // the number of rows comes with each board
 const PAD = 5, WIDTH = COLUMNS + 2 * PAD                 // walls around the board save bounds checks
-const EMPTY = 0, OWN = 1, OPPONENT = 2, WALL = 3
 const STEPS = [1, WIDTH, WIDTH + 1, WIDTH - 1]
 let CELLS = []
 
 // ---- ranks of a line of 11 cells, the new mark in the middle ----
-
-// same rule as Game.getWinningLine: five or more, not blocked by the opponent on both ends
-function isFive(line) {
-    let start = 5, end = 5
-    while (line[start - 1] === OWN) start--
-    while (line[end + 1] === OWN) end++
-    return end - start >= 4 && !(line[start - 1] === OPPONENT && line[end + 1] === OPPONENT)
-}
 
 function countFives(line) {
     let fives = 0
     for (let i = 1; i <= 9; i++) {
         if (line[i] !== EMPTY) continue
         line[i] = OWN
-        if (isFive(line)) fives++
+        if (findFive(line)) fives++
         line[i] = EMPTY
     }
     return fives
@@ -80,7 +73,7 @@ function isOpenFour(line) {
 }
 
 function rankLine(line, marks, depth) {
-    if (isFive(line)) return FIVE
+    if (findFive(line)) return FIVE
 
     const fives = marks < 4 ? 0 : countFives(line)
     if (fives) return fives > 1 && isOpenFour(line) ? OPEN_FOUR : FOUR

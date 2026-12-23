@@ -1,5 +1,6 @@
 import { Board, playSound } from "./board.js"
 import { AIPlayer } from "./player.js"
+import { EMPTY, OWN, OPPONENT, findFive } from "./rules.js"
 
 const DIRECTIONS = [
     [0, 1],  // Horizontal
@@ -16,9 +17,9 @@ const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
-const roundNumber = document.querySelector('#number.round')
+const roundNumber = document.querySelector('#round .number')
 const pips = document.querySelectorAll('.pips i')
-const pointsNumber = document.querySelector('#number.points')
+const pointsNumber = document.querySelector('#points .number')
 
 export class Game {
 
@@ -84,7 +85,7 @@ export class Game {
 
             this.board.isWaiting = false
 
-        }, 1000)
+        }, 500)
 
     }
 
@@ -157,40 +158,20 @@ export class Game {
 
     }
 
-    // the 5+ marks in a row through (row, col), or null
-    // a row with an opponent mark on both ends does not win (the board edge is not a block)
+    // the cells of the winning row through (row, col), or null
     getWinningLine(mark, row, col) {
 
-        const opponent = mark === 'x' ? 'o' : 'x'
+        const toCode = cell => cell?.classList.contains(mark) ? OWN : cell?.matches('.x, .o') ? OPPONENT : EMPTY
 
         for (const [dRow, dCol] of DIRECTIONS) {
 
-            const before = this.collectMarks(mark, row, col, -dRow, -dCol).reverse()
-            const after = this.collectMarks(mark, row, col, dRow, dCol)
-            const line = [...before, this.cells[row][col], ...after]
+            const cells = Array.from({ length: 11 }, (_, i) => this.cells[row + (i - 5) * dRow]?.[col + (i - 5) * dCol])
+            const five = findFive(cells.map(toCode))
 
-            const isBlocked = steps => this.cells[row + steps * dRow]?.[col + steps * dCol]?.classList.contains(opponent)
-
-            if (line.length >= 5 && !(isBlocked(-before.length - 1) && isBlocked(after.length + 1))) return line
+            if (five) return cells.slice(five[0], five[1] + 1)
         }
 
         return null
-    }
-
-    collectMarks(mark, row, col, dRow, dCol) {
-
-        const marks = []
-
-        row += dRow;
-        col += dCol;
-
-        while (this.cells[row]?.[col]?.classList.contains(mark)) {
-            marks.push(this.cells[row][col])
-            row += dRow;
-            col += dCol;
-        }
-
-        return marks;
     }
 
 }

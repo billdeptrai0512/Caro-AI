@@ -39,8 +39,7 @@ body {
     align-content: center;
 }
 
-.status .small-board .round#text,
-.status .small-board .points#text {
+.label {
     display: flex;
     justify-content: center;
     width: calc(var(--cell-size) * 5);
@@ -53,16 +52,15 @@ body {
     border-top-left-radius: 15px;
 }
 
-.status .small-board .round#text {
+#round .label {
     background-color: #D57C86;
 }
 
-.status .small-board .points#text {
+#points .label {
     background-color: #EFA536;
 }
 
-.status .small-board .round#number,
-.status .small-board .points#number {
+.number {
     display: flex;
     justify-content: center;
     width: calc(var(--cell-size) * 5);
@@ -76,7 +74,7 @@ body {
     border-bottom-left-radius: 15px;
 }
 
-.status .small-board .points#number {
+#points .number {
     color: #FFC42E;
 }
 
@@ -354,17 +352,18 @@ body {
         gap: 6px;
     }
 
-    .status .small-board .points#text {
+    #points .label {
         display: none; /* the cup says it */
     }
 
     /* the badges show the round; the words stay for screen readers */
-    .status .small-board .round {
+    #round .label,
+    #round .number {
         position: absolute;
         clip-path: inset(50%);
     }
 
-    .status .small-board .points#number {
+    #points .number {
         width: auto;
         height: auto;
         background: none;
@@ -393,8 +392,8 @@ body {
         width: 30px;
         height: 30px;
         border-radius: 50%;
-        background-color: #75698f;
-        color: #ffffffd9;
+        background-color: #5b4f79; /* darker than a lost round */
+        color: #ffffffb3;
         font: bold 15px system-ui, sans-serif;
         counter-increment: round;
     }
@@ -404,10 +403,10 @@ body {
     .pips .o::before { content: 'O'; }
     .pips .draw::before { content: '='; }
 
-    .pips i[class] { color: #35294f; }
-    .pips .x { background-color: #53b4e6; }
-    .pips .o { background-color: #eb6b80; }
-    .pips .draw { background-color: white; }
+    /* the colors of the winning and losing screens */
+    .pips .x { background-color: #b70e21; color: #FFC42E; }
+    .pips .o { background-color: #6860a4; color: white; }
+    .pips .draw { background-color: white; color: #35294f; }
 
     /* the round being played */
     .pips i:first-child:not([class]),
