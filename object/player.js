@@ -26,12 +26,13 @@ async function ask(body) {
 }
 
 // level: only used without the referee, who knows the real one. moves: the marks already on the board
-export async function openRound(level) {
+// resume: go on with the unfinished round, if there is one
+export async function openRound(level, resume) {
 
     round = undefined
 
     if (!isLocal) try {
-        const opened = await ask({})
+        const opened = await ask({ resume })
         round = opened.round
         return opened
     } catch {}

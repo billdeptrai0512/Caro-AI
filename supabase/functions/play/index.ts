@@ -28,6 +28,12 @@ async function db(path, method = 'GET', body = undefined, prefer = 'return=repre
     return prefer.includes('representation') ? response.json() : undefined
 }
 
+// the unfinished round goes on after a refresh; the new id cuts off a move that is still on its way
+async function resumeRound(player) {
+    const [row] = await db(`rounds?player=eq.${player}&is_over=is.false`, 'PATCH', { round: crypto.randomUUID() })
+    return row ? answer(row) : openRound(player)
+}
+
 const note = row => db('diary', 'POST', row, 'return=minimal')
 
 // a fresh board on the level the player has reached
@@ -97,12 +103,12 @@ Deno.serve(async request => {
     if (request.method === 'OPTIONS') return new Response(null, { headers: HEADERS })
     if (request.method !== 'POST') return answer({ error: 'POST only' }, 405)
 
-    const { player, round, turn, move } = await request.json().catch(() => null) ?? {}
+    const { player, round, turn, move, resume } = await request.json().catch(() => null) ?? {}
 
     if (!UUID.test(player)) return answer({ error: 'bad player' }, 400)
 
     try {
-        if (round === undefined) return await openRound(player)
+        if (round === undefined) return await (resume ? resumeRound : openRound)(player)
 
         const isValid = UUID.test(round) && Number.isInteger(turn) && turn >= 0
             && Number.isInteger(move) && move >= 0 && move < SIZE * SIZE

@@ -3,7 +3,7 @@ import { preloadAd, showAd } from "./break.js"
 import { note, countBoss } from "./diary.js"
 import { openRound, sendMove } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
-import { EMPTY, OWN, OPPONENT, findRow } from "./rules.js"
+import { EMPTY, OWN, OPPONENT, findRow, getOpening } from "./rules.js"
 
 const pick = lines => lines[Math.floor(Math.random() * lines.length)]
 
@@ -52,7 +52,7 @@ class Game {
 
     async begin() {
 
-        await this.restart()
+        await this.restart(true) // a refresh keeps the marks
 
         note('visit', this.level)
 
@@ -70,7 +70,7 @@ class Game {
         this.restart()
     }
 
-    async restart() {
+    async restart(resume) {
 
         this.isOver = false
 
@@ -82,7 +82,7 @@ class Game {
 
         this.board.isWaiting = true // the player cannot move before the round is open
 
-        const { level, moves } = await openRound(this.level)
+        const { level, moves } = await openRound(this.level, resume)
 
         this.level = level
 
@@ -96,7 +96,10 @@ class Game {
 
         if (moves.length) await new Promise(resolve => setTimeout(resolve, 500))
 
-        for (const move of moves) this.board.displayMove(this.board.cells[move], 'o')
+        // whoever opens the level has the even places
+        const own = getOpening(level).length
+        moves.forEach((move, i) => this.board.displayMove(this.board.cells[move], i % 2 === own ? 'x' : 'o'))
+        if (moves.length) this.board.reveal(this.board.cells[moves.at(-1)])
 
         this.board.isWaiting = false
 
