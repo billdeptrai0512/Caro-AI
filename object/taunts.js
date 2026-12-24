@@ -30,13 +30,13 @@ export const TAUNTS = [
         'Màn 1 ăn may hả?',
         'Nước đó hơi non',
         'Tưởng dễ ăn hả?',
-        'Tới đây hết phép à?',
+        'Đi trước mà vẫn thua?',
         'Hít sâu, gỡ ván nữa',
     ],
     [
         'Tới đây mà bỏ sao?',
         'Bỏ lúc này uổng lắm',
-        'Đi trước mà vẫn thua?',
+        'Tới đây hết phép à?',
     ],
     [
         'Nhắm mắt cũng ăn fen',
