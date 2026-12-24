@@ -9,7 +9,7 @@
 // moves the players really made the most likely ones. Its name: softmax regression.
 
 import { readFileSync } from 'node:fs'
-import { SIZE, getOpening } from '../object/rules.js'
+import { SIZE } from '../object/rules.js'
 
 const ROUNDS = 15     // how often it goes through all moves
 const SPEED = .02     // how far each move pulls the weights: too high and they jump around, too low and they hardly move
@@ -52,9 +52,10 @@ function describe(board, cell, moves) {
 
 // ---- from games to examples: the cells a player could pick, and the one they did ----
 
-function getExamples({ level, moves }) {
+function getExamples({ winner, moves }) {
     const board = new Uint8Array(SIZE * SIZE), examples = []
-    const botIsFirst = getOpening(level).length
+    // the winner made the last move; not from the level, as older games began the other way round
+    const botIsFirst = (moves.length - (winner === 'x')) % 2
 
     moves.forEach((move, i) => {
         const isPlayer = i % 2 === botIsFirst

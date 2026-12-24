@@ -28,18 +28,18 @@ async function call(body) {
 }
 
 let { round } = await call({})
-const twice = await Promise.all([820, 820].map(move => call({ round, turn: 0, move })))
+const twice = await Promise.all([821, 821].map(move => call({ round, turn: 1, move })))
 assert.equal(twice[0].status, 200)
 assert.deepEqual(twice[0], twice[1], 'the same move twice gets the same answer')
 
 const old = round
 let resumed = await call({ resume: true })
 round = resumed.round
-assert.deepEqual(resumed.moves, [820, twice[0].reply], 'a refresh keeps the marks')
-assert.equal((await call({ round: old, turn: 2, move: 0 })).status, 409, 'and stops the other tab')
+assert.deepEqual(resumed.moves, [820, 821, twice[0].reply], 'a refresh keeps the marks')
+assert.equal((await call({ round: old, turn: 3, move: 0 })).status, 409, 'and stops the other tab')
 
 ;({ round } = await call({}))
-const both = await Promise.all([820, 821].map(move => call({ round, turn: 0, move })))
+const both = await Promise.all([821, 822].map(move => call({ round, turn: 1, move })))
 assert.deepEqual(both.map(({ status }) => status).sort(), [200, 409], 'only one of two different moves counts')
 assert.equal(games.length, 0, 'an unfinished round is not kept')
 
@@ -49,7 +49,7 @@ Object.assign(row, { moves, turn: 8 })
 await call({ round, turn: 8, move: 824 })
 assert.deepEqual(games, [{ player, level: 1, winner: 'x', moves: [...moves, 824] }], 'a finished one is')
 resumed = await call({ resume: true })
-assert.deepEqual([resumed.level, resumed.moves.length], [2, 1], 'then the next level opens')
+assert.deepEqual([resumed.level, resumed.moves.length], [2, 0], 'then the next level opens, and the player begins')
 
 status = 429
 assert.equal((await call({})).status, 429, 'too many calls')

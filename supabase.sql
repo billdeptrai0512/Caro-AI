@@ -40,7 +40,7 @@ create table games (
     player uuid not null,
     level smallint not null,
     winner text not null check (winner in ('x', 'o')), -- x: the player, o: the bot
-    moves smallint[] not null -- cells in the order they were played; the bot opens the even levels
+    moves smallint[] not null -- cells in the order they were played; the winner made the last one
 );
 
 alter table games enable row level security;

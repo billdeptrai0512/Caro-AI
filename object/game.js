@@ -3,7 +3,7 @@ import { preloadAd, showAd } from "./break.js"
 import { note } from "./diary.js"
 import { openRound, sendMove, say } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
-import { EMPTY, OWN, OPPONENT, findRow, getOpening } from "./rules.js"
+import { EMPTY, OWN, OPPONENT, findRow } from "./rules.js"
 
 const pick = lines => lines[Math.floor(Math.random() * lines.length)]
 
@@ -98,8 +98,8 @@ class Game {
 
         if (moves.length) await new Promise(resolve => setTimeout(resolve, 500))
 
-        // whoever opens the level has the even places
-        const own = getOpening(level).length
+        // the player is to move, so an odd number of marks means the bot began
+        const own = moves.length % 2
         this.notice = isCounted ? '' : 'Không có kết nối: ván này không được tính.' // stays all round
         const opening = `${own ? 'Bot đi trước' : 'Lượt của bạn'}. Nối 5 quân là thắng`
         say(this.notice || (moves.length > own ? '' : opening))

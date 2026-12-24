@@ -6,8 +6,8 @@ export const SIZE = 40 // rows and columns of the board; the screen shows a part
 
 export const MIDDLE = SIZE * (SIZE + 1) / 2
 
-// the marks on a fresh board: the player opens levels 1 and 3, the bot levels 2 and 4
-export const getOpening = level => level % 2 ? [] : [MIDDLE]
+// the marks on a fresh board: the bot opens levels 1 and 3, the player levels 2 and 4
+export const getOpening = level => level % 2 ? [MIDDLE] : []
 
 const DIRECTIONS = [
     [0, 1],  // Horizontal

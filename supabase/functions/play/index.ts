@@ -64,9 +64,9 @@ async function playMove(player, round, turn, move) {
 
     if (row.is_over || turn !== moves.length || moves.includes(move)) return answer({ error: 'not a legal move' }, 409)
 
-    // the bot opens the even levels, then they take turns
+    // the player is to move, so an odd number of marks means the bot began
     const cells = Array(SIZE * SIZE).fill(0)
-    const botIsFirst = getOpening(level).length
+    const botIsFirst = moves.length % 2
     moves.forEach((cell, i) => cells[cell] = i % 2 === botIsFirst ? OWN : OPPONENT)
     cells[move] = OWN
 
