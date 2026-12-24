@@ -33,6 +33,20 @@ alter table rounds enable row level security;
 revoke all on rounds from anon, authenticated;
 grant select, insert, update on rounds to service_role;
 
+-- every finished round, to learn how players play
+create table games (
+    id bigint generated always as identity primary key,
+    at timestamptz not null default now(),
+    player uuid not null,
+    level smallint not null,
+    winner text not null check (winner in ('x', 'o')), -- x: the player, o: the bot
+    moves smallint[] not null -- cells in the order they were played; the bot opens the even levels
+);
+
+alter table games enable row level security;
+revoke all on games from anon, authenticated;
+grant insert on games to service_role;
+
 -- day by day
 create view days with (security_invoker = true) as
 select (at at time zone 'Asia/Ho_Chi_Minh')::date as day,
@@ -68,3 +82,13 @@ select level, line,
 from diary where line is not null group by level, line order by level, percent desc;
 
 revoke all on days, levels, lines from anon, authenticated;
+
+-- who lost to the boss and who beat it: the game shows these two numbers, so everybody can read them (and nothing else)
+-- ponytail: counts the whole diary each time, add an index on level when it gets slow
+create view boss as
+select count(distinct player) filter (where name = 'lose') as losers,
+    count(distinct player) filter (where name = 'win') as winners
+from diary where level = 4;
+
+revoke all on boss from anon, authenticated;
+grant select on boss to anon;

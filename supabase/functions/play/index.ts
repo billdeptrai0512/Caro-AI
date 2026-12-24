@@ -85,6 +85,8 @@ async function playMove(player, round, turn, move) {
     if (winner) {
         const seconds = Math.min(86400, Math.round((Date.now() - Date.parse(startedAt)) / 1000))
         await note({ name: winner === 'x' ? 'win' : 'lose', level, player, seconds })
+        // a game that is not kept is no reason to stop the player
+        await db('games', 'POST', { player, level, winner, moves: played }, 'return=minimal').catch(console.error)
     }
 
     return answer({ reply })

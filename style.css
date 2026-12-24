@@ -96,6 +96,18 @@ body {
     box-shadow: 0 0 0 4px #ffc42e80;
 }
 
+/* how many lost to the boss, on the top edge of the frame */
+#boss {
+    grid-area: board;
+    align-self: start;
+    z-index: 9;
+    margin: 0;
+    font: bold calc(var(--cell-size) * .34) / calc(var(--cell-size) * .5) system-ui, sans-serif;
+    color: white;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 /* the window onto the board; the board scrolls and zooms inside its frame */
 .board-view {
     grid-area: board;
@@ -356,6 +368,22 @@ body {
         width: calc(round(down, 100vw - 12px, 44px) - 16px); /* the cells in sight, 8px free on each side */
         height: auto;
         background-size: 100% 3px;
+    }
+
+    /* the frame is too thin here: under the levels */
+    #boss:not(:empty) {
+        position: fixed;
+        top: calc(mod(100dvh - 17px, 44px) / 2 + 66px);
+        justify-self: center;
+        padding: 0 12px;
+        border-radius: 99px;
+        background: #35294fcc;
+        font-size: 14px;
+        line-height: 26px;
+    }
+
+    body:has(#boss:not([hidden], :empty)) .cell {
+        scroll-margin-top: 110px;
     }
 
     .pips:has(.won) {

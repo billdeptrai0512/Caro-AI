@@ -1,6 +1,6 @@
 import { Board, playSound } from "./board.js"
 import { preloadAd, showAd } from "./break.js"
-import { note } from "./diary.js"
+import { note, countBoss } from "./diary.js"
 import { openRound, sendMove } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, findRow } from "./rules.js"
@@ -12,6 +12,7 @@ const losingScreen = document.getElementById('losing');
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
 const pips = document.querySelectorAll('.pips i')
+const bossCount = document.getElementById('boss')
 
 // the thumb and the confetti burst out above the banner, then take the place of the badge just won
 function celebrate(pip) {
@@ -89,6 +90,9 @@ class Game {
         pips.forEach((pip, i) => pip.className = i < this.level - 1 ? 'x' : i === this.level - 1 ? 'now' : '')
 
         pips[0].parentElement.ariaLabel = `Level ${this.level}`
+
+        bossCount.textContent = ''
+        if (this.level === pips.length && !bossCount.hidden) countBoss().then(text => bossCount.textContent = text)
 
         if (moves.length) await new Promise(resolve => setTimeout(resolve, 500))
 
