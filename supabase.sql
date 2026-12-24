@@ -1,10 +1,11 @@
--- Run once in Supabase > SQL Editor. The game can only add rows; only you can read them.
+-- Run once in Supabase > SQL Editor, for a new project. The game can only add rows; only you can read them.
+-- The function in supabase/functions/play notes who started, won and lost; the browser notes the rest.
 
 create table diary (
     id bigint generated always as identity primary key,
     at timestamptz not null default now(),
-    name text not null check (name in ('visit', 'start', 'win', 'lose', 'ad', 'watched', 'next')),
-    level smallint not null check (level between 1 and 3),
+    name text not null check (name in ('visit', 'start', 'win', 'lose', 'shown', 'ad', 'watched', 'next')), -- shown: an ending banner with its line
+    level smallint not null check (level between 1 and 4),
     line text check (length(line) <= 40),
     player uuid, -- a random number per browser, not a person
     seconds int check (seconds between 0 and 86400)
@@ -13,7 +14,24 @@ create table diary (
 alter table diary enable row level security;
 revoke all on diary from anon, authenticated;
 grant insert (name, level, line, player, seconds) on diary to anon;
-create policy "the game adds rows" on diary for insert to anon with check (true);
+create policy "the game adds rows" on diary for insert to anon
+    with check (name in ('visit', 'shown', 'ad', 'watched', 'next') and seconds is null);
+grant insert on diary to service_role;
+
+-- the round each player is in, and the level they have reached
+create table rounds (
+    player uuid primary key,
+    level smallint not null default 1 check (level between 1 and 4),
+    round uuid not null,
+    moves smallint[] not null, -- cells in the order they were played
+    turn smallint not null,    -- how many there are
+    is_over boolean not null default false,
+    started_at timestamptz     -- the player's first mark
+);
+
+alter table rounds enable row level security;
+revoke all on rounds from anon, authenticated;
+grant select, insert, update on rounds to service_role;
 
 -- day by day
 create view days with (security_invoker = true) as
@@ -23,7 +41,7 @@ select (at at time zone 'Asia/Ho_Chi_Minh')::date as day,
     count(*) filter (where name = 'start') as rounds,
     count(*) filter (where name = 'ad') as ad_clicks,
     count(*) filter (where name = 'watched') as ads_watched,
-    count(distinct player) filter (where name = 'win' and level = 3) as champions
+    count(distinct player) filter (where name = 'win' and level = 4) as champions
 from diary group by 1 order by 1 desc;
 
 -- level by level
@@ -41,22 +59,12 @@ select level,
     round(1.0 * sum(seconds) / nullif(count(distinct player) filter (where seconds is not null), 0)) as seconds_per_player
 from diary group by level order by level;
 
--- each player on each level
-create view players with (security_invoker = true) as
-select player, level,
-    count(*) filter (where name = 'start') as rounds,
-    count(*) filter (where name = 'win') as won,
-    count(*) filter (where name = 'ad') as ad_clicks,
-    sum(seconds) as seconds,
-    max(at) as last_seen
-from diary where player is not null group by player, level order by player, level;
-
--- which lines make people play on
+-- which lines make people play on (win and lose: the rows from before 'shown')
 create view lines with (security_invoker = true) as
 select level, line,
-    count(*) filter (where name in ('win', 'lose')) as shown,
+    count(*) filter (where name in ('shown', 'win', 'lose')) as shown,
     count(*) filter (where name = 'next') as played_on,
-    round(100.0 * count(*) filter (where name = 'next') / nullif(count(*) filter (where name in ('win', 'lose')), 0)) as percent
+    round(100.0 * count(*) filter (where name = 'next') / nullif(count(*) filter (where name in ('shown', 'win', 'lose')), 0)) as percent
 from diary where line is not null group by level, line order by level, percent desc;
 
-revoke all on days, levels, players, lines from anon, authenticated;
+revoke all on days, levels, lines from anon, authenticated;

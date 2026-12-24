@@ -1,4 +1,4 @@
-// Notes what happens in the rounds. A player is only a random number kept in the browser. The tables are in supabase.sql and supabase-rounds.sql.
+// Notes what happens in the rounds. A player is only a random number kept in the browser. The tables are in supabase.sql.
 // "diary" and not "track" or "stats": ad blockers drop files with such names, and the game would not start
 
 // from Supabase > Project Settings. Only the PUBLISHABLE key goes here: everybody can read this file

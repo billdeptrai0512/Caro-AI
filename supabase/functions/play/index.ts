@@ -79,10 +79,7 @@ async function playMove(player, round, turn, move) {
         is_over: !!winner,
         level: winner === 'x' ? level % LAST_LEVEL + 1 : level,
     })
-    if (!saved) {
-        const [now] = await db(`rounds?player=eq.${player}&round=eq.${round}`)
-        return now?.moves[turn] === move ? answer({ reply: now.moves[turn + 1] }) : answer({ error: 'already moved' }, 409)
-    }
+    if (!saved) return playMove(player, round, turn, move) // the check at the top answers
 
     if (!row.started_at) await note({ name: 'start', level, player })
     if (winner) {

@@ -18,7 +18,7 @@ export const FINAL_WINS = [
     'Vô địch rồi!',
 ]
 
-// one list per level: soft teasing at first, respect at the boss
+// one list per level: soft teasing at first, the boss does not even try
 export const TAUNTS = [
     [
         'Mới màn 1 thôi mà!',
