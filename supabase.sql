@@ -92,3 +92,46 @@ from diary where level = 4;
 
 revoke all on boss from anon, authenticated;
 grant select on boss to anon;
+
+-- at most 300 calls a minute from one address, so nobody fills the tables with rubbish
+-- not much lower: many phones on 4G share one address
+create unlogged table hits (
+    address text primary key,
+    minute timestamptz not null,
+    calls int not null
+);
+
+alter table hits enable row level security;
+revoke all on hits from anon, authenticated;
+
+create function hit(address text) returns void language plpgsql security definer set search_path = '' as $$
+declare now_minute timestamptz := date_trunc('minute', now()); total int;
+begin
+    insert into public.hits as h values (hit.address, now_minute, 1)
+        on conflict on constraint hits_pkey do update
+        set calls = case when h.minute = now_minute then h.calls + 1 else 1 end, minute = now_minute
+        returning h.calls into total;
+    if total > 300 then raise sqlstate 'PT429' using message = 'slow down'; end if; -- the API answers 429
+    -- addresses are not kept
+    if total = 1 then
+        delete from public.hits where ctid in
+            (select ctid from public.hits where minute < now_minute - interval '10 minutes' for update skip locked);
+    end if;
+end $$;
+
+revoke execute on function hit from public, anon, authenticated;
+grant execute on function hit to service_role;
+
+-- the browser writes to the diary without the referee
+create function hit_diary() returns trigger language plpgsql security definer set search_path = '' as $$
+declare
+    headers json := nullif(current_setting('request.headers', true), '')::json;
+    address text := coalesce(headers->>'cf-connecting-ip', split_part(headers->>'x-forwarded-for', ',', 1));
+begin
+    if address is not null then perform public.hit(address); end if;
+    return new;
+end $$;
+
+revoke execute on function hit_diary from public, anon, authenticated;
+
+create trigger hit_diary before insert on diary for each row when (current_user = 'anon') execute function hit_diary();

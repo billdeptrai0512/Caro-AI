@@ -1,7 +1,7 @@
 import { Board, playSound } from "./board.js"
 import { preloadAd, showAd } from "./break.js"
 import { note, countBoss } from "./diary.js"
-import { openRound, sendMove } from "./player.js"
+import { openRound, sendMove, say } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, findRow, getOpening } from "./rules.js"
 
@@ -14,20 +14,22 @@ const losingButton = document.getElementById('losingButton')
 const pips = document.querySelectorAll('.pips i')
 const bossCount = document.getElementById('boss')
 
-// the thumb and the confetti burst out above the banner, then take the place of the badge just won
+// the thumb and the confetti burst out next to the banner, then take the place of the badge just won
 function celebrate(pip) {
 
     const from = winningScreen.getBoundingClientRect(), to = pip.getBoundingClientRect()
 
     pip.style.setProperty('--dx', `${from.x + from.width / 2 - to.x - to.width / 2}px`)
-    pip.style.setProperty('--dy', `${from.y - to.y - to.height * 2.1}px`)
+    // under a banner at the top, there is no room above it
+    const y = winningScreen.matches('.top') ? from.bottom + to.height * 1.1 : from.y - to.height * 2.1
+    pip.style.setProperty('--dy', `${y - to.y}px`)
     pip.className = 'x won'
 }
 
 class Game {
 
     isOver = false
-    level = 1 // the bot gets harder with each one; the referee knows the real one
+    level = +localStorage.getItem('level') || 1 // the bot gets harder with each one; the referee knows the real one
 
     constructor() {
 
@@ -82,7 +84,11 @@ class Game {
 
         this.board.isWaiting = true // the player cannot move before the round is open
 
-        const { level, moves } = await openRound(this.level, resume)
+        say('')
+        const slow = setTimeout(say, 500, 'Đang vào ván…')
+
+        const { level, moves, isCounted } = await openRound(this.level, resume)
+        clearTimeout(slow)
 
         this.level = level
 
@@ -98,6 +104,9 @@ class Game {
 
         // whoever opens the level has the even places
         const own = getOpening(level).length
+        say(!isCounted ? 'Không có kết nối: ván này không được tính.'
+            : moves.length > own ? ''
+            : `${own ? 'Bot' : 'Bạn'} đi trước. Nối 5 quân là thắng, trừ khi bị chặn cả 2 đầu.`)
         moves.forEach((move, i) => this.board.displayMove(this.board.cells[move], i % 2 === own ? 'x' : 'o'))
         if (moves.length) this.board.reveal(this.board.cells[moves.at(-1)])
 
@@ -108,11 +117,16 @@ class Game {
     // the bot plays its answer to the mark in this cell
     async playBot(cells, index) {
 
+        const pip = pips[this.level - 1]
+        pip.classList.add('thinking')
+
         // the easy levels answer at once: a short pause makes it feel like somebody is thinking
         const [move] = await Promise.all([
             sendMove(cells, index, this.level, false),
             new Promise(resolve => setTimeout(resolve, 500))
         ])
+
+        pip.classList.remove('thinking')
 
         const cell = this.board.cells[move]
 
@@ -152,12 +166,16 @@ class Game {
         }
 
         this.ending = [level, title]
-        if (!isNoted) note('shown', ...this.ending)
+        if (isNoted) say('')
+        else note('shown', ...this.ending)
 
         screen.querySelector('div').textContent = title
 
         screen.querySelector('button').textContent = label
 
+        // at the end of the board where it does not cover the winning row
+        const row = document.querySelectorAll('.highlight')
+        screen.classList.toggle('top', row[row.length >> 1]?.getBoundingClientRect().top > innerHeight / 2)
         screen.classList.add('show')
 
         if (screen === winningScreen) celebrate(pip)

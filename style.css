@@ -96,6 +96,46 @@ body {
     box-shadow: 0 0 0 4px #ffc42e80;
 }
 
+/* the bot is thinking */
+@media (prefers-reduced-motion: no-preference) {
+    .pips .thinking { animation: thinking .5s infinite alternate; }
+}
+
+@keyframes thinking {
+    to { box-shadow: 0 0 0 10px #ffc42e40; }
+}
+
+/* the rules before the first mark, and trouble with the connection; an ending banner covers it */
+#message {
+    grid-area: board;
+    align-self: end;
+    z-index: 9;
+    max-width: 90%;
+    margin: 0 0 calc(var(--cell-size) * .5 + 10px);
+    padding: 6px 14px;
+    border-radius: 14px;
+    background: #35294fe6;
+    color: white;
+    font: 14px / 1.4 system-ui, sans-serif;
+    text-align: center;
+    pointer-events: none; /* the cells below can still be played */
+}
+
+#message:empty { display: none; }
+
+#message button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 99px;
+    background: #FFC42E;
+    color: #35294f;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    pointer-events: auto;
+}
+
 /* how many lost to the boss, on the top edge of the frame */
 #boss {
     grid-area: board;
@@ -183,6 +223,8 @@ body {
 .ending-screen {
     display: none;
     grid-area: board;
+    align-self: end;
+    margin: calc(var(--cell-size) * .5) 0; /* inside the frame */
     position: relative;
     z-index: 10;
     width: calc(var(--cell-size) * 15);
@@ -197,6 +239,10 @@ body {
     line-height: 1.2;
     white-space: nowrap;
     color: white;
+}
+
+.ending-screen.top {
+    align-self: start;
 }
 
 .ending-screen.show {
@@ -321,6 +367,13 @@ body {
     background: #000a;
 }
 
+/* a phone on its side: fewer cells in sight, big enough to tap */
+@media (orientation: landscape) and (max-height: 500px) {
+    .board {
+        --cell-size: calc(var(--fit-size) * 1.5 * var(--zoom, 1));
+    }
+}
+
 /* Upright phones and tablets: the board fills the screen, the levels float on top */
 @media (orientation: portrait) {
     :root {
@@ -352,6 +405,7 @@ body {
     .ending-screen {
         --cell-size: calc((100vw - 24px) / 15);
         width: round(down, 100vw - 12px, 44px); /* the cells in sight */
+        margin: 80px 0 40px; /* the top one is under the levels */
     }
 
     .pips {

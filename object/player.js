@@ -1,5 +1,5 @@
 // Talks to the referee (supabase/functions/play), who keeps the level and plays the bot.
-// Without it, the bot in this browser takes over so the game goes on, but that round does not count.
+// When it is away as a round opens, the bot in this browser plays it, but that round does not count.
 
 import { SERVER, KEY, isLocal, getPlayer } from "./diary.js"
 import { getOpening } from "./rules.js"
@@ -7,23 +7,18 @@ import { getOpening } from "./rules.js"
 let worker // the bot of this browser, in its own thread so the page never freezes
 let round  // undefined: the referee is not in this round
 
-async function ask(body) {
+const message = document.getElementById('message')
+export const say = text => message.textContent = text
 
-    for (let tries = 3; tries; tries--) {
-        const response = await fetch(`${SERVER}/functions/v1/play`, {
-            method: 'POST',
-            headers: { apikey: KEY, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ player: getPlayer(), ...body }),
-            signal: AbortSignal.timeout(5000)
-        }).catch(() => {})
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
-        if (response?.ok) return response.json()
-        if (!response && !body.round || response?.status < 500) break // not there, or it said no
-        await new Promise(resolve => setTimeout(resolve, 1000))
-    }
-
-    throw new Error('no referee')
-}
+// undefined when there is no answer, or only half of one
+const ask = body => fetch(`${SERVER}/functions/v1/play`, {
+    method: 'POST',
+    headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ player: getPlayer(), ...body }),
+    signal: AbortSignal.timeout(5000)
+}).then(async response => ({ status: response.status, body: response.ok && await response.json() })).catch(() => {})
 
 // level: only used without the referee, who knows the real one. moves: the marks already on the board
 // resume: go on with the unfinished round, if there is one
@@ -31,22 +26,34 @@ export async function openRound(level, resume) {
 
     round = undefined
 
-    if (!isLocal) try {
-        const opened = await ask({ resume })
-        round = opened.round
-        return opened
-    } catch {}
+    for (let tries = isLocal ? 0 : 3; tries; tries--) {
+        const response = await ask({ resume })
+        if (response?.body) {
+            const opened = response.body
+            round = opened.round
+            localStorage.setItem('level', opened.level) // where to go on when the referee is away
+            return { ...opened, isCounted: true }
+        }
+        if (!response) break // not there
+        await sleep(1000)
+    }
 
-    return { level, moves: getOpening(level) }
+    return { level, moves: getOpening(level), isCounted: false }
 }
 
 // cells: the board after this move, row after row. Resolves to the cell the bot picks, or undefined after a win
 export async function sendMove(cells, move, level, isWon) {
 
-    if (round) try {
-        return (await ask({ round, turn: cells.filter(Boolean).length - 1, move })).reply
-    } catch {
-        round = undefined
+    // the referee keeps the round, so a lost connection only means waiting
+    while (round) {
+        const response = await ask({ round, turn: cells.filter(Boolean).length - 1, move })
+        if (response?.body) {
+            say('')
+            return response.body.reply
+        }
+        if (response?.status === 409) return stop()
+        say('Mất kết nối, đang thử lại…')
+        await sleep(1500)
     }
 
     if (isWon) return
@@ -62,4 +69,14 @@ export async function sendMove(cells, move, level, isWon) {
         worker.postMessage({ cells, level })
     })
 
+}
+
+// the round went on in another tab: this one waits until the player takes it back
+function stop() {
+    const button = document.createElement('button')
+    button.textContent = 'Chơi ở đây'
+    button.onclick = () => location.reload()
+    say('Ván này đang mở ở tab khác. ')
+    message.append(button)
+    return new Promise(() => {})
 }

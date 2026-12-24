@@ -34,6 +34,10 @@ async function resumeRound(player) {
     return row ? answer(row) : openRound(player)
 }
 
+// too many calls from one address? The table is in supabase.sql; when it is not there, nobody is stopped
+const isFlooding = address => db('rpc/hit', 'POST', { address }, 'return=minimal')
+    .then(() => false, error => error.message.includes(': 429 '))
+
 const note = row => db('diary', 'POST', row, 'return=minimal')
 
 // a fresh board on the level the player has reached
@@ -108,6 +112,9 @@ Deno.serve(async request => {
     if (!UUID.test(player)) return answer({ error: 'bad player' }, 400)
 
     try {
+        const address = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]
+        if (address && await isFlooding(address)) return answer({ error: 'slow down' }, 429)
+
         if (round === undefined) return await (resume ? resumeRound : openRound)(player)
 
         const isValid = UUID.test(round) && Number.isInteger(turn) && turn >= 0
