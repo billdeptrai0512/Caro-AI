@@ -1,6 +1,6 @@
 import { Board, playSound } from "./board.js"
 import { preloadAd, showAd } from "./break.js"
-import { note, countBoss } from "./diary.js"
+import { note } from "./diary.js"
 import { openRound, sendMove, say } from "./player.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, findRow, getOpening } from "./rules.js"
@@ -12,7 +12,6 @@ const losingScreen = document.getElementById('losing');
 const winningButton = document.getElementById('winningButton')
 const losingButton = document.getElementById('losingButton')
 const pips = document.querySelectorAll('.pips i')
-const bossCount = document.getElementById('boss')
 
 // the thumb and the confetti burst out next to the banner, then take the place of the badge just won
 function celebrate(pip) {
@@ -97,16 +96,13 @@ class Game {
 
         pips[0].parentElement.ariaLabel = `Level ${this.level}`
 
-        bossCount.textContent = ''
-        if (this.level === pips.length && !bossCount.hidden) countBoss().then(text => bossCount.textContent = text)
-
         if (moves.length) await new Promise(resolve => setTimeout(resolve, 500))
 
         // whoever opens the level has the even places
         const own = getOpening(level).length
-        say(!isCounted ? 'Không có kết nối: ván này không được tính.'
-            : moves.length > own ? ''
-            : `${own ? 'Bot' : 'Bạn'} đi trước. Nối 5 quân là thắng, trừ khi bị chặn cả 2 đầu.`)
+        this.notice = isCounted ? '' : 'Không có kết nối: ván này không được tính.' // stays all round
+        const opening = `${own ? 'Bot đi trước' : 'Lượt của bạn'}. Nối 5 quân là thắng`
+        say(this.notice || (moves.length > own ? '' : opening))
         moves.forEach((move, i) => this.board.displayMove(this.board.cells[move], i % 2 === own ? 'x' : 'o'))
         if (moves.length) this.board.reveal(this.board.cells[moves.at(-1)])
 
@@ -166,8 +162,8 @@ class Game {
         }
 
         this.ending = [level, title]
-        if (isNoted) say('')
-        else note('shown', ...this.ending)
+        say(this.notice)
+        if (!isNoted) note('shown', ...this.ending)
 
         screen.querySelector('div').textContent = title
 
@@ -191,7 +187,13 @@ class Game {
 
         const line = findRow(cells, index)?.map(i => this.board.cells[i])
 
-        if (!line) return mark === 'x' ? this.playBot(cells, index) : undefined
+        if (!line) {
+            if (mark === 'o') return
+            // would it win without the bot's marks? then both ends are blocked; said until the next move
+            const isBlocked = findRow(cells.map(cell => cell === OWN ? OWN : EMPTY), index)
+            say(isBlocked ? 'Bạn không thể thắng nếu bị chặn 2 đầu' : this.notice)
+            return this.playBot(cells, index)
+        }
 
         this.isOver = true
 

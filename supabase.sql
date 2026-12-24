@@ -83,16 +83,6 @@ from diary where line is not null group by level, line order by level, percent d
 
 revoke all on days, levels, lines from anon, authenticated;
 
--- who lost to the boss and who beat it: the game shows these two numbers, so everybody can read them (and nothing else)
--- ponytail: counts the whole diary each time, add an index on level when it gets slow
-create view boss as
-select count(distinct player) filter (where name = 'lose') as losers,
-    count(distinct player) filter (where name = 'win') as winners
-from diary where level = 4;
-
-revoke all on boss from anon, authenticated;
-grant select on boss to anon;
-
 -- at most 300 calls a minute from one address, so nobody fills the tables with rubbish
 -- not much lower: many phones on 4G share one address
 create unlogged table hits (

@@ -28,11 +28,3 @@ export function note(name, level, line) {
     }).catch(() => {}) // the game goes on without it
 
 }
-
-// how many players the boss has beaten, and how many beat it; nothing when the server does not answer
-export async function countBoss() {
-    const response = await fetch(`${SERVER}/rest/v1/boss`, { headers: { apikey: KEY } }).catch(() => {})
-    if (!response?.ok) return ''
-    const [{ losers, winners }] = await response.json()
-    return `${losers.toLocaleString('vi')} người đã thua · ${winners.toLocaleString('vi')} người thắng`
-}

@@ -44,11 +44,13 @@ export async function openRound(level, resume) {
 // cells: the board after this move, row after row. Resolves to the cell the bot picks, or undefined after a win
 export async function sendMove(cells, move, level, isWon) {
 
+    const said = message.textContent // the game's own words, back after a lost connection
+
     // the referee keeps the round, so a lost connection only means waiting
     while (round) {
         const response = await ask({ round, turn: cells.filter(Boolean).length - 1, move })
         if (response?.body) {
-            say('')
+            if (message.textContent !== said) say(said)
             return response.body.reply
         }
         if (response?.status === 409) return stop()
