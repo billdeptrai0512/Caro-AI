@@ -8,11 +8,7 @@ export const KEY = 'sb_publishable_1Q12fP8lukGHLr2JLrOU0Q_xcnwPps0'
 export const isLocal = /localhost$|^127\./.test(location.hostname) // our own tests do not count
 
 // also what the referee knows this player by, so it stays between this browser and the server
-export function getPlayer() {
-    const player = localStorage.getItem('player') ?? crypto.randomUUID()
-    localStorage.setItem('player', player)
-    return player
-}
+export const getPlayer = () => localStorage.player ??= crypto.randomUUID()
 
 // name: visit, shown (an ending banner), ad (it begins), watched (the ad is over), next (plays on)
 // the referee notes start, win and lose: the server does not take those from here
