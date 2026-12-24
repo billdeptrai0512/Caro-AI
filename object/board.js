@@ -188,7 +188,7 @@ export class Board {
 
         for (const [i, cell] of cells.entries()) {
 
-            await sleep(700)
+            await sleep(350)
 
             cell.classList.add('highlight')
 
