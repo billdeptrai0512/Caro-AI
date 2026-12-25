@@ -19,9 +19,8 @@ function celebrate(pip) {
     const from = winningScreen.getBoundingClientRect(), to = pip.getBoundingClientRect()
 
     pip.style.setProperty('--dx', `${from.x + from.width / 2 - to.x - to.width / 2}px`)
-    // under a banner at the top, there is no room above it
-    const y = winningScreen.matches('.top') ? from.bottom + to.height * 1.1 : from.y - to.height * 2.1
-    pip.style.setProperty('--dy', `${y - to.y}px`)
+    // below the banner: the winning row is mostly above it
+    pip.style.setProperty('--dy', `${from.bottom + to.height * 1.1 - to.y}px`)
     pip.className = 'x won'
 }
 
@@ -156,7 +155,6 @@ class Game {
             title = pick(TAUNTS[this.level - 1])
             label = 'Thử lại'
             notes = [392, 330, 262]
-            pip.className = 'o'
             if (this.level > 1) preloadAd()
 
         }
@@ -169,9 +167,6 @@ class Game {
 
         screen.querySelector('button').textContent = label
 
-        // at the end of the board where it does not cover the winning row
-        const row = document.querySelectorAll('.highlight')
-        screen.classList.toggle('top', row[row.length >> 1]?.getBoundingClientRect().top > innerHeight / 2)
         screen.classList.add('show')
 
         if (screen === winningScreen) celebrate(pip)
@@ -199,8 +194,7 @@ class Game {
 
         if (mark === 'o') localStorage.setItem('lost', true)
 
-        line[2].style.scrollMargin = 'calc(var(--cell-size) * 3.5)' // its neighbours have to be in sight too
-        this.board.reveal(line[2])
+        this.board.clear(line[2])
 
         // the referee has to hear of the last move before the next round opens
         Promise.all([

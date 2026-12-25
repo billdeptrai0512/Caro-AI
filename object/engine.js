@@ -41,8 +41,8 @@ const LUCK = 30    // moves this close are equally good: pick any, so repeating 
 // from easy to hard. depth: how many moves it looks ahead, slip: how often it plays any decent move without thinking
 const LEVELS = [
     { depth: 1, slip: .4 },
-    { depth: 1, slip: .25 },
-    { depth: 2, slip: .05 },
+    { depth: 2, slip: .25 },
+    { depth: 5, slip: .05 },
     { depth: 20, slip: 0 }, // the boss is not meant to be beaten: its very best, and it opens
 ]
 
