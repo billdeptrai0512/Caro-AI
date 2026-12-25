@@ -13,7 +13,7 @@ export const say = text => message.textContent = text
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // undefined when there is no answer, or only half of one
-const ask = body => fetch(`${SERVER}/functions/v1/play`, {
+export const ask = body => fetch(`${SERVER}/functions/v1/play`, {
     method: 'POST',
     headers: { apikey: KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ player: getPlayer(), ...body }),
@@ -21,13 +21,13 @@ const ask = body => fetch(`${SERVER}/functions/v1/play`, {
 }).then(async response => ({ status: response.status, body: response.ok && await response.json() })).catch(() => {})
 
 // level: only used without the referee, who knows the real one. moves: the marks already on the board
-// resume: go on with the unfinished round, if there is one
-export async function openRound(level, resume) {
+// resume: go on with the unfinished round, if there is one. chosen: another level the player wants
+export async function openRound(level, resume, chosen) {
 
     round = undefined
 
     for (let tries = isLocal ? 0 : 3; tries; tries--) {
-        const response = await ask({ resume })
+        const response = await ask({ resume, level: chosen })
         if (response?.body) {
             const opened = response.body
             round = opened.round
@@ -38,6 +38,7 @@ export async function openRound(level, resume) {
         await sleep(1000)
     }
 
+    level = chosen ?? level
     return { level, moves: getOpening(level), isCounted: false }
 }
 

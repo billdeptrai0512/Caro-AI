@@ -33,7 +33,35 @@
         <p>Quảng cáo <b></b></p>
     </dialog>
     <p id="message" role="status"></p>
-    <div class="pips" role="img"><i></i><i></i><i></i><i></i></div>
+    <div class="pips" role="img"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
+    <button id="ranksButton" aria-label="Bảng xếp hạng" title="Bảng xếp hạng">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5v9H3zM9.5 4h5v17h-5zM16 9h5v12h-5z"/></svg>
+    </button>
+    <dialog id="ranks" aria-labelledby="ranksTitle">
+        <header>
+            <h2 id="ranksTitle">Bảng xếp hạng</h2>
+            <form method="dialog"><button aria-label="Đóng">×</button></form>
+        </header>
+        <div class="levels">
+            <label><input type="radio" name="level" value="1">Level 1</label>
+            <label><input type="radio" name="level" value="2">Level 2</label>
+            <label><input type="radio" name="level" value="3">Level 3</label>
+            <label><input type="radio" name="level" value="4">Level 4</label>
+        </div>
+        <div class="list">
+            <table hidden>
+                <thead><tr><th>Hạng</th><th>Tên</th><th>Thời gian</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <p role="status"></p>
+        </div>
+        <form id="naming" hidden>
+            <input maxlength="20" required placeholder="Tên của bạn" aria-label="Tên của bạn, ai cũng thấy" autocomplete="nickname">
+            <button>Lưu tên</button>
+            <output></output>
+        </form>
+        <form method="dialog" id="replay" hidden><button></button></form>
+    </dialog>
 </body>
 <script type="module" src="object/game.js"></script>
 </html>

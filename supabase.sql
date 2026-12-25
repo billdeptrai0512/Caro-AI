@@ -125,3 +125,39 @@ end $$;
 revoke execute on function hit_diary from public, anon, authenticated;
 
 create trigger hit_diary before insert on diary for each row when (current_user = 'anon') execute function hit_diary();
+
+-- the names players gave themselves; delete a row to take a bad one off the leaderboard
+create table names (
+    player uuid primary key,
+    name text not null check (length(name) between 1 and 20)
+);
+
+alter table names enable row level security;
+revoke all on names from anon, authenticated;
+
+-- level by level: the ten fastest winners, and the player who asks
+-- never gives out the number of a player: whoever knows it can play as them
+-- ponytail: reads every win each time, keep the best of each player in a table when that gets slow
+create or replace function leaderboard(me uuid, nickname text default null)
+returns table (place bigint, name text, level smallint, seconds int, is_me boolean)
+language plpgsql security definer set search_path = '' as $$
+begin
+    if nickname is not null then
+        insert into public.names values (me, nickname)
+            on conflict on constraint names_pkey do update set name = excluded.name;
+    end if;
+    return query
+    with best as (
+        select distinct on (d.player, d.level) d.player, d.level, d.seconds, d.at from public.diary d
+        where d.name = 'win' and d.seconds is not null and d.player is not null
+        order by d.player, d.level, d.seconds, d.at
+    ), ranked as (
+        select row_number() over (partition by b.level order by b.seconds, b.at) as place, b.* from best b
+    )
+    select r.place, n.name, r.level, r.seconds, r.player = me
+    from ranked r left join public.names n on n.player = r.player
+    where r.place <= 10 or r.player = me order by r.level, r.place;
+end $$;
+
+revoke execute on function leaderboard from public, anon, authenticated;
+grant execute on function leaderboard to service_role;

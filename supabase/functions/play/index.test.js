@@ -10,6 +10,7 @@ globalThis.fetch = async (url, { method, body }) => {
     body = body && JSON.parse(body)
     await new Promise(resolve => setTimeout(resolve, 5))
     if (pathname.endsWith('hit')) return new Response(null, { status })
+    if (pathname.endsWith('leaderboard')) return Response.json([{ ...body, level: 2, is_me: true }]) // has won level 2
     if (pathname.endsWith('games')) games.push(body)
     if (!pathname.endsWith('rounds')) return new Response(null, { status: 201 })
     if (method === 'POST') { row = body; return new Response(null, { status: 201 }) }
@@ -36,6 +37,7 @@ const old = round
 let resumed = await call({ resume: true })
 round = resumed.round
 assert.deepEqual(resumed.moves, [820, 821, twice[0].reply], 'a refresh keeps the marks')
+assert.ok(resumed.elapsed >= 0 && resumed.elapsed < 5000, 'and the clock')
 assert.equal((await call({ round: old, turn: 3, move: 0 })).status, 409, 'and stops the other tab')
 
 ;({ round } = await call({}))
@@ -50,6 +52,17 @@ await call({ round, turn: 8, move: 824 })
 assert.deepEqual(games, [{ player, level: 1, winner: 'x', moves: [...moves, 824] }], 'a finished one is')
 resumed = await call({ resume: true })
 assert.deepEqual([resumed.level, resumed.moves.length], [2, 0], 'then the next level opens, and the player begins')
+
+const getLevel = async level => (await call({ level })).level
+assert.equal(await getLevel(1), 1, 'back to a level that is won')
+assert.equal(await getLevel(3), 3, 'and on to the one that is open')
+assert.equal(await getLevel(4), 3, 'but no further')
+assert.equal(await getLevel(99), 3, 'nor to one that does not exist')
+
+const getName = async name => (await call({ top: true, name }))[0].nickname
+assert.equal(await getName(undefined), null, 'looking at the leaderboard keeps the name')
+assert.equal(await getName(' \u202e\u200b '), null, 'no invisible names')
+assert.equal(await getName(' Tí\u0000 ' + '😀'.repeat(30)), 'Tí ' + '😀'.repeat(17), 'a name is short')
 
 status = 429
 assert.equal((await call({})).status, 429, 'too many calls')

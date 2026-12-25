@@ -52,8 +52,7 @@ export class Board {
         this.enableZoom()
         this.enableDrag()
         matchMedia('(orientation: portrait)').addEventListener('change', () => { // phone was rotated
-            const row = document.querySelectorAll('.highlight')
-            row.length > 1 ? this.clear(row[2]) : this.show(row[0] ?? this.middle)
+            this.show(document.querySelector('.highlight') ?? this.middle)
         })
     }
 
@@ -97,26 +96,6 @@ export class Board {
     // glides to a cell that is out of sight; the board stays still when it can be seen
     reveal(cell) {
         cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
-    }
-
-    // glides the winning row, by its middle cell, out of the way of the ending banner in the middle of the window
-    clear(cell) {
-
-        const { board, view } = this
-        const getSize = () => cell.getBoundingClientRect().width
-
-        // at least 15 cells in sight, or five in a column do not fit next to the banner
-        this.setZoom(Math.min(this.zoom, this.zoom * view.clientHeight / getSize() / 15))
-
-        const size = getSize(), index = this.cells.indexOf(cell)
-        const left = (index % SIZE + .5) * size - view.clientWidth / 2
-        const middle = (Math.floor(index / SIZE) + .5) * size - view.clientHeight / 2
-        const away = size * 2.7 + Math.max(40, size / this.zoom * 1.5) // half the row and half the banner, which does not zoom
-
-        // above the banner; below it when the board ends too soon
-        const isLow = middle + away > board.offsetHeight - view.clientHeight
-        view.scrollTo({ left, top: middle + (isLow ? -away : away), behavior: 'smooth' })
-
     }
 
     // two fingers or the mouse wheel zoom; one finger pans, which is the browser's own scrolling

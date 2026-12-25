@@ -2,6 +2,7 @@ import { Board, playSound } from "./board.js"
 import { preloadAd, showAd } from "./break.js"
 import { note } from "./diary.js"
 import { openRound, sendMove, say } from "./player.js"
+import { formatTime } from "./ranks.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, findRow } from "./rules.js"
 
@@ -19,7 +20,7 @@ function celebrate(pip) {
     const from = winningScreen.getBoundingClientRect(), to = pip.getBoundingClientRect()
 
     pip.style.setProperty('--dx', `${from.x + from.width / 2 - to.x - to.width / 2}px`)
-    // below the banner: the winning row is mostly above it
+    // below the banner
     pip.style.setProperty('--dy', `${from.bottom + to.height * 1.1 - to.y}px`)
     pip.className = 'x won'
 }
@@ -28,6 +29,8 @@ class Game {
 
     isOver = false
     level = +localStorage.getItem('level') || 1 // the bot gets harder with each one; the referee knows the real one
+    startedAt // the player's first mark in this round, like the referee counts
+    times = JSON.parse(localStorage.getItem('times') ?? '[]') // of the levels won so far
 
     constructor() {
 
@@ -36,18 +39,22 @@ class Game {
         winningButton.addEventListener('click', () => this.playOn())
 
         // an ad, then the lost level again; level 1 is free, so newcomers are not scared off
-        losingButton.addEventListener('click', async () => {
-            if (this.level > 1) {
-                note('ad', ...this.ending)
-                await showAd()
-                note('watched', ...this.ending)
-            }
-            localStorage.removeItem('lost')
-            this.playOn()
-        })
+        losingButton.addEventListener('click', () => this.retry())
+
+        // the leaderboard closes with the level to play, if one was picked there
+        const ranks = document.getElementById('ranks')
+        ranks.addEventListener('close', () => ranks.returnValue && this.play(+ranks.returnValue))
 
         this.begin()
 
+        setInterval(() => this.isOver || this.showTime(), 250)
+
+    }
+
+    // the time of this round, next to its level; it stands at 0:00 until the player's first mark
+    showTime() {
+        const time = this.startedAt ? Date.now() - this.startedAt : 0
+        return pips[this.level - 1].firstChild.textContent = formatTime(Math.round(time / 1000))
     }
 
     async begin() {
@@ -64,15 +71,38 @@ class Game {
 
     }
 
-    playOn() {
-        if (!this.isOver) return // tapped twice
-        note('next', ...this.ending)
-        this.restart()
+    async retry(chosen) {
+        if (this.level > 1) {
+            note('ad', ...this.ending)
+            await showAd()
+            note('watched', ...this.ending)
+        }
+        localStorage.removeItem('lost')
+        this.playOn(chosen)
     }
 
-    async restart(resume) {
+    playOn(chosen) {
+        if (!this.isOver) return // tapped twice
+        note('next', ...this.ending)
+        this.restart(false, chosen)
+    }
+
+    // leaves this round for another level; that does not skip the ad after a loss
+    async play(level) {
+        if (this.startedAt && !this.isOver && !confirm('Bỏ ván đang chơi?')) return
+        // a round that went on in another tab (its button is in the message) is not waited for
+        const isBusy = () => !document.querySelector('#message button')
+            && (this.board.isWaiting || this.isOver && !document.querySelector('.ending-screen.show'))
+        while (isBusy()) await new Promise(resolve => setTimeout(resolve, 100)) // the bot's answer belongs to this round
+        if (losingScreen.matches('.show')) this.retry(level)
+        else if (this.isOver) this.playOn(level)
+        else this.restart(false, level)
+    }
+
+    async restart(resume, chosen) {
 
         this.isOver = false
+        this.startedAt = undefined
 
         winningScreen.classList.remove('show');
 
@@ -85,13 +115,18 @@ class Game {
         say('')
         const slow = setTimeout(say, 500, 'Đang vào ván…')
 
-        const { level, moves, isCounted } = await openRound(this.level, resume)
+        const { level, moves, isCounted, elapsed } = await openRound(this.level, resume, chosen)
         clearTimeout(slow)
 
         this.level = level
 
-        // the levels won so far show their thumb
-        pips.forEach((pip, i) => pip.className = i < this.level - 1 ? 'x' : i === this.level - 1 ? 'now' : '')
+        // the levels won so far show their thumb and their time
+        pips.forEach((pip, i) => {
+            pip.className = i < this.level - 1 ? 'x' : i === this.level - 1 ? 'now' : ''
+            pip.firstChild.textContent = i < this.level - 1 ? this.times[i] ?? '' : ''
+        })
+
+        if (elapsed !== undefined) this.startedAt = Date.now() - elapsed // goes on after a refresh
 
         pips[0].parentElement.ariaLabel = `Level ${this.level}`
 
@@ -176,6 +211,8 @@ class Game {
 
     checkWin(mark, cell) {
 
+        this.startedAt ??= Date.now()
+
         const cells = this.board.cells.map(({ classList }) =>
             classList.contains('x') ? OWN : classList.contains('o') ? OPPONENT : EMPTY)
         const index = this.board.cells.indexOf(cell)
@@ -190,11 +227,15 @@ class Game {
             return this.playBot(cells, index)
         }
 
+        const time = this.showTime()
+
         this.isOver = true
 
         if (mark === 'o') localStorage.setItem('lost', true)
-
-        this.board.clear(line[2])
+        else {
+            this.times[this.level - 1] = time
+            localStorage.setItem('times', JSON.stringify(this.times))
+        }
 
         // the referee has to hear of the last move before the next round opens
         Promise.all([

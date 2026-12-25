@@ -31,19 +31,35 @@ async function db(path, method = 'GET', body = undefined, prefer = 'return=repre
 // the unfinished round goes on after a refresh; the new id cuts off a move that is still on its way
 async function resumeRound(player) {
     const [row] = await db(`rounds?player=eq.${player}&is_over=is.false`, 'PATCH', { round: crypto.randomUUID() })
-    return row ? answer(row) : openRound(player)
+    if (!row) return openRound(player)
+    // how long ago the round began, not when: the clock of the browser may be wrong
+    return answer({ ...row, elapsed: row.started_at ? Date.now() - Date.parse(row.started_at) : undefined })
 }
 
 // too many calls from one address? The table is in supabase.sql; when it is not there, nobody is stopped
 const isFlooding = address => db('rpc/hit', 'POST', { address }, 'return=minimal')
     .then(() => false, error => error.message.includes(': 429 '))
 
+// the leaderboard, after giving the player this name; everybody sees it, so no invisible characters
+async function showRanks(me, name) {
+    const nickname = [...String(name ?? '').replace(/\p{C}/gu, '').trim()].slice(0, 20).join('') || null
+    return answer(await db('rpc/leaderboard', 'POST', { me, nickname }))
+}
+
 const note = row => db('diary', 'POST', row, 'return=minimal')
 
-// a fresh board on the level the player has reached
-async function openRound(player) {
+// a level opens once the one before it is won, and stays open: players come back for a better time
+async function isOpen(player, level) {
+    const rows = await db('rpc/leaderboard', 'POST', { me: player })
+    return rows.some(row => row.is_me && row.level >= level - 1)
+}
+
+// a fresh board on the level the player has reached, or on the open level they chose
+async function openRound(player, chosen) {
     const [old] = await db(`rounds?player=eq.${player}&select=level`)
-    const level = old?.level ?? 1
+    let level = old?.level ?? 1
+    if (Number.isInteger(chosen) && chosen >= 1 && chosen <= LAST_LEVEL
+        && (chosen <= level || await isOpen(player, chosen))) level = chosen
     const moves = getOpening(level)
     const round = crypto.randomUUID()
     await db('rounds', 'POST', { player, level, round, moves, turn: moves.length, is_over: false, started_at: null },
@@ -107,7 +123,7 @@ Deno.serve(async request => {
     if (request.method === 'OPTIONS') return new Response(null, { headers: HEADERS })
     if (request.method !== 'POST') return answer({ error: 'POST only' }, 405)
 
-    const { player, round, turn, move, resume } = await request.json().catch(() => null) ?? {}
+    const { player, round, turn, move, resume, level, top, name } = await request.json().catch(() => null) ?? {}
 
     if (!UUID.test(player)) return answer({ error: 'bad player' }, 400)
 
@@ -115,7 +131,9 @@ Deno.serve(async request => {
         const address = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]
         if (address && await isFlooding(address)) return answer({ error: 'slow down' }, 429)
 
-        if (round === undefined) return await (resume ? resumeRound : openRound)(player)
+        if (top) return await showRanks(player, name)
+
+        if (round === undefined) return await (resume ? resumeRound(player) : openRound(player, level))
 
         const isValid = UUID.test(round) && Number.isInteger(turn) && turn >= 0
             && Number.isInteger(move) && move >= 0 && move < SIZE * SIZE
