@@ -259,8 +259,8 @@ button {
 #ranks .list p { margin: 12px 0; text-align: center; }
 #ranks .list p:empty { display: none; }
 
-#stats { min-height: 1.4em; margin: 12px 0 0; color: #625680; font-size: 14px; text-align: center; }
-#stats b { color: #35294f; font-size: 16px; }
+#stats { min-height: 1.4em; margin: 12px 0 0; color: #625680; font-size: 13px; text-align: center; }
+#stats b { color: #35294f; font-size: 14px; }
 
 #ranks thead { position: absolute; clip-path: inset(50%); } /* only for screen readers */
 #ranks table:not([hidden]), #ranks tbody { display: block; }

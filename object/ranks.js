@@ -16,7 +16,7 @@ const replay = document.getElementById('replay')
 
 const crowd = document.getElementById('stats')
 
-let stats = [] // per level: how many tried again, how many gave up
+let stats = [] // per level: how many played, how many tried again, how many gave up
 let rows // of all levels, once they are here
 let asked = 0
 let isNaming // the player's own row holds the form
@@ -45,7 +45,7 @@ function show() {
     status.textContent = lines.length ? '' : 'Chưa ai thắng level này.'
 
     const stat = stats.find(stat => stat.level === level)
-    crowd.innerHTML = stat ? `<b>${stat.retried}</b> thử lại · <b>${stat.quit}</b> bỏ cuộc` : '' // only numbers of our own
+    crowd.innerHTML = stat ? `<b>${stat.played}</b> đã chơi · <b>${stat.retried}</b> thử lại · <b>${stat.quit}</b> bỏ cuộc` : '' // only numbers of our own
 
     // a level opens once the one before it is won
     const best = Math.max(0, ...rows.filter(row => row.is_me).map(row => row.level))
