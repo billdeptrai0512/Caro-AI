@@ -123,7 +123,7 @@ Deno.serve(async request => {
     if (request.method === 'OPTIONS') return new Response(null, { headers: HEADERS })
     if (request.method !== 'POST') return answer({ error: 'POST only' }, 405)
 
-    const { player, round, turn, move, resume, level, top, name } = await request.json().catch(() => null) ?? {}
+    const { player, round, turn, move, resume, level, top, name, stats } = await request.json().catch(() => null) ?? {}
 
     if (!UUID.test(player)) return answer({ error: 'bad player' }, 400)
 
@@ -131,6 +131,7 @@ Deno.serve(async request => {
         const address = request.headers.get('cf-connecting-ip') ?? request.headers.get('x-forwarded-for')?.split(',')[0]
         if (address && await isFlooding(address)) return answer({ error: 'slow down' }, 429)
 
+        if (top && stats) return answer(await db('rpc/level_stats', 'POST', {}))
         if (top) return await showRanks(player, name)
 
         if (round === undefined) return await (resume ? resumeRound(player) : openRound(player, level))

@@ -161,3 +161,28 @@ end $$;
 
 revoke execute on function leaderboard from public, anon, authenticated;
 grant execute on function leaderboard to service_role;
+
+-- level by level: how many players tried again before winning it, and how many gave up:
+-- they never won it and have not played any level for a day
+-- ponytail: reads the whole diary each time, like the leaderboard
+create or replace function level_stats()
+returns table (level smallint, retried bigint, quit bigint)
+language sql stable security definer set search_path = '' as $$
+    with marks as (
+        select d.player, d.level, d.name, d.at,
+            min(d.at) filter (where d.name = 'win') over (partition by d.player, d.level) as won_at,
+            max(d.at) over (partition by d.player) as last_at
+        from public.diary d
+        where d.name in ('start', 'win', 'lose') and d.player is not null
+    ), tries as (
+        select m.player, m.level, m.won_at, m.last_at,
+            count(*) filter (where m.name = 'start' and (m.won_at is null or m.at <= m.won_at)) as rounds
+        from marks m group by m.player, m.level, m.won_at, m.last_at
+    )
+    select t.level, count(*) filter (where t.rounds > 1),
+        count(*) filter (where t.won_at is null and t.last_at < now() - interval '1 day')
+    from tries t group by t.level order by t.level
+$$;
+
+revoke execute on function level_stats from public, anon, authenticated;
+grant execute on function level_stats to service_role;

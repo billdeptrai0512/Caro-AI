@@ -14,6 +14,9 @@ const rename = document.getElementById('rename')
 const pill = dialog.querySelector('output')
 const replay = document.getElementById('replay')
 
+const crowd = document.getElementById('stats')
+
+let stats = [] // per level: how many tried again, how many gave up
 let rows // of all levels, once they are here
 let asked = 0
 let isNaming // the player's own row holds the form
@@ -41,6 +44,9 @@ function show() {
     table.parentElement.hidden = !lines.length
     status.textContent = lines.length ? '' : 'Chưa ai thắng level này.'
 
+    const stat = stats.find(stat => stat.level === level)
+    crowd.innerHTML = stat ? `<b>${stat.retried}</b> thử lại · <b>${stat.quit}</b> bỏ cuộc` : '' // only numbers of our own
+
     // a level opens once the one before it is won
     const best = Math.max(0, ...rows.filter(row => row.is_me).map(row => row.level))
     const [button] = replay
@@ -65,13 +71,14 @@ async function load(name) {
     else if (!rows) status.textContent = 'Đang tải…'
 
     const turn = ++asked
-    const answer = (await ask({ top: true, name }))?.body
+    const [answer, counts] = (await Promise.all([ask({ top: true, name }), ask({ top: true, stats: true })])).map(a => a?.body)
     if (turn !== asked) return // a later question knows better
 
     if (!answer) return name ? tell('Lưu lỗi, thử lại nhé') : status.textContent = 'Chưa tải được bảng xếp hạng.'
 
     const isTyping = document.activeElement === input
     rows = answer
+    stats = counts || stats
     if (name) isNaming = false
     show()
     if (isNaming && isTyping) input.focus() // it was moved to the new row
