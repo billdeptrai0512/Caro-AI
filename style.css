@@ -13,6 +13,14 @@ body {
     place-items: center;
 }
 
+button {
+    border: none;
+    border-radius: 99px;
+    color: white;
+    font: bold 15px system-ui, sans-serif;
+    cursor: pointer;
+}
+
 :root {
     /* everything is sized in cells: board + status take 24 of them across, and 17 down */
     --fit-size: min(50px, 100vw / 24, 100dvh / 17);
@@ -120,51 +128,60 @@ body {
     to { box-shadow: 0 0 0 10px #ffc42e40; }
 }
 
-/* the rules before the first mark, and trouble with the connection */
+/* the rules before the first mark, trouble with the connection, and a challenge after a loss */
 #message {
-    grid-area: board;
-    align-self: end;
-    z-index: 9;
-    max-width: 90%;
-    margin: 0 0 calc(var(--cell-size) * .5 + 10px);
+    display: flex;
+    flex-wrap: wrap; /* a button goes below when there is no room next to the words */
+    align-items: center;
+    gap: 6px 12px;
+    place-self: end start;
+    max-width: calc(var(--cell-size) * 15 - 76px); /* not under the button; a percentage would widen the board's place */
+    min-height: 44px; /* as tall as the button */
     padding: 6px 14px;
     border-radius: 14px;
     background: #35294fe6;
     color: white;
     font: 14px / 1.4 system-ui, sans-serif;
-    text-align: center;
+    text-wrap: balance;
     pointer-events: none; /* the cells below can still be played */
+}
+
+/* in the lower corners of the board, 12px from its frame */
+#message, #ranksButton {
+    grid-area: board;
+    z-index: 9;
+    margin: calc(var(--cell-size) * .5 + 12px);
 }
 
 #message:empty { display: none; }
 
+/* with something to tap, it speaks up a moment after the banner */
+@media (prefers-reduced-motion: no-preference) {
+    #message:has(button) { animation: speak .3s .6s backwards; }
+}
+
+@keyframes speak {
+    from { transform: translateY(20px); opacity: 0; }
+}
+
 #message button {
-    min-height: 40px;
-    padding: 0 14px;
-    border: none;
-    border-radius: 99px;
+    position: relative;
+    min-height: 30px;
+    padding: 0 12px;
     background: #FFC42E;
     color: #35294f;
-    font: inherit;
-    font-weight: bold;
-    cursor: pointer;
+    font-size: 13px;
     pointer-events: auto;
 }
 
 #ranksButton {
-    position: fixed;
-    right: 20px;
-    bottom: 24px;
-    z-index: 9;
+    place-self: end;
     width: 44px;
     height: 44px;
     padding: 10px;
-    border: none;
-    border-radius: 50%;
     background: #35294f;
     box-shadow: 0 0 0 2px #a89dc4;
     fill: #FFC42E;
-    cursor: pointer;
 }
 
 /* framed like the board, and its lines take the colors of the cells */
@@ -201,11 +218,8 @@ body {
     height: 40px;
     padding: 0 0 4px; /* the sign sits low in its line */
     border: 2px solid #ecebf4;
-    border-radius: 50%;
     background: #5b4f79;
-    color: white;
     font: 26px / 1 system-ui, sans-serif;
-    cursor: pointer;
 }
 
 /* one leaderboard per level: tabs on the frame, the picked one opens into the page below */
@@ -261,7 +275,7 @@ body {
 #ranks td:last-child { width: 72px; }
 
 #ranks tbody tr:nth-child(odd) { background: #cdcbe7; }
-#ranks tbody tr.me { background: #5b4f79; color: white; font-weight: bold; }
+#ranks tbody tr.me { position: relative; background: #5b4f79; color: white; font-weight: bold; }
 #ranks tbody tr.far { margin-top: 8px; }
 #ranks tr:not(.me) .nameless { opacity: .65; }
 
@@ -282,13 +296,26 @@ body {
     filter: drop-shadow(0 2px 2px #7a3c0099); /* or gold gets lost on gold */
 }
 
-#naming:not([hidden]) { position: relative; display: flex; gap: 8px; margin-top: 12px; }
+/* the player's name: tap it to change it, right there */
+#rename {
+    min-height: 35px;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+#rename svg { width: 16px; margin-left: 4px; fill: currentColor; vertical-align: -2px; }
+
+#naming { display: flex; gap: 8px; padding: 5px 8px 5px 0; }
+#ranks tr:has(#naming) td:last-child { display: none; } /* room to type */
 
 #naming input {
     flex: 1;
     min-width: 0;
-    min-height: 40px;
-    padding: 0 12px;
+    height: 36px;
+    padding: 0 10px;
     border: 1px solid #6960a4;
     border-radius: 10px;
     font: 16px system-ui, sans-serif; /* smaller, and iPhones zoom in */
@@ -306,18 +333,12 @@ body {
 #replay button {
     width: 100%;
     min-height: 44px;
-    border: none;
-    border-radius: 99px;
     background: linear-gradient(to bottom, #6a5acd, #483d8b);
-    color: white;
-    font: bold 16px system-ui, sans-serif;
-    cursor: pointer;
+    font-size: 16px;
 }
 
-#naming button:disabled { opacity: .45; cursor: default; }
-
-/* floats over the list, so nothing moves */
-#naming output {
+/* floats over the player's row, so nothing moves */
+#ranks output {
     position: absolute;
     bottom: calc(100% + 6px);
     left: 50%;
@@ -334,12 +355,7 @@ body {
 
 #naming button {
     padding: 0 16px;
-    border: none;
-    border-radius: 99px;
-    background: #5b4f79;
-    color: white;
-    font: bold 15px system-ui, sans-serif;
-    cursor: pointer;
+    background: #35294f;
 }
 
 /* the window onto the board; the board scrolls and zooms inside its frame */
@@ -502,61 +518,27 @@ body {
     to { transform: translateY(15%); }
 }
 
-.restartButton {
+.ending-screen button {
     background: linear-gradient(to bottom, #6a5acd, #483d8b);
-    border: none;
-    border-radius: 99px;
     color: #f8d7f8;
     padding: 0 1.8em;
     position: relative;
     min-height: max(32px, 2em);
-    font-family: inherit;
     font-size: max(15px, .5em);
-    font-weight: bold;
     box-shadow: 0 2px 6px #0003, inset 0 1px #fff6;
-    cursor: pointer;
 }
 
 /* slim to look at, 40px to tap */
-.restartButton::after {
+.ending-screen button::after,
+#message button::after {
     content: '';
     position: absolute;
-    inset: -4px;
+    inset: -5px;
 }
 
-#winning .restartButton {
+#winning button {
     background: linear-gradient(to bottom, #ffd966, #f0a010);
     color: #7a0c18;
-}
-
-/* the video ad takes the whole screen: an upright video on phones, a wide one on desktop */
-#break {
-    width: 100vw;
-    height: 100dvh;
-    max-width: none;
-    max-height: none;
-    padding: 0;
-    border: none;
-    background: #17121f;
-    color: white;
-    font-family: system-ui, sans-serif;
-}
-
-#break video {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-#break p {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    margin: 0;
-    padding: 6px 14px;
-    border-radius: 99px;
-    background: #000a;
 }
 
 /* a phone on its side: fewer cells in sight, big enough to tap */
@@ -594,13 +576,11 @@ body {
         scroll-margin-top: 80px; /* not under the levels */
     }
 
-    #message { max-width: calc(100% - 136px); } /* not under the button */
+    #message { max-width: calc(100% - 136px); }
 
-    #ranksButton { /* the confetti moves what is fixed */
-        grid-area: board;
-        position: static;
-        place-self: end;
-        margin: 0 20px 24px;
+    #message, #ranksButton {
+        margin: 24px;
+        margin: calc(mod(100dvh - 17px, 44px) / 2 + 23px) calc(mod(100vw - 12px, 44px) / 2 + 18px); /* 5px: shadow */
     }
 
     .ending-screen {

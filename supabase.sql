@@ -73,12 +73,12 @@ select level,
     round(1.0 * sum(seconds) / nullif(count(distinct player) filter (where seconds is not null), 0)) as seconds_per_player
 from diary group by level order by level;
 
--- which lines make people play on (win and lose: the rows from before 'shown')
+-- which lines make people play on
 create view lines with (security_invoker = true) as
 select level, line,
-    count(*) filter (where name in ('shown', 'win', 'lose')) as shown,
+    count(*) filter (where name = 'shown') as shown,
     count(*) filter (where name = 'next') as played_on,
-    round(100.0 * count(*) filter (where name = 'next') / nullif(count(*) filter (where name in ('shown', 'win', 'lose')), 0)) as percent
+    round(100.0 * count(*) filter (where name = 'next') / nullif(count(*) filter (where name = 'shown'), 0)) as percent
 from diary where line is not null group by level, line order by level, percent desc;
 
 revoke all on days, levels, lines from anon, authenticated;

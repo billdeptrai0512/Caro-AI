@@ -10,12 +10,13 @@ const table = dialog.querySelector('tbody')
 const status = dialog.querySelector('[role=status]')
 const form = document.getElementById('naming')
 const input = form.querySelector('input')
-const button = form.querySelector('button')
-const pill = form.querySelector('output')
+const rename = document.getElementById('rename')
+const pill = dialog.querySelector('output')
 const replay = document.getElementById('replay')
 
 let rows // of all levels, once they are here
 let asked = 0
+let isNaming // the player's own row holds the form
 
 // the leaderboard of the level that is picked
 function show() {
@@ -28,9 +29,12 @@ function show() {
     table.replaceChildren(...lines.map(({ place, name, seconds, is_me }) => {
         const line = document.createElement('tr')
         line.className = !is_me ? '' : place > 11 ? 'me far' : 'me' // far: others stand in between
-        for (const text of [place, name ?? (is_me ? 'Bạn' : 'Ẩn danh'), formatTime(seconds)])
+        for (const text of [place, name ?? 'Ẩn danh', formatTime(seconds)])
             line.insertCell().textContent = text // names come from strangers: never as HTML
-        if (!name) line.cells[1].className = 'nameless'
+        if (is_me) {
+            rename.firstChild.textContent = name ?? 'Bạn (đặt tên)'
+            line.cells[1].replaceChildren(isNaming ? form : rename, pill)
+        } else if (!name) line.cells[1].className = 'nameless'
         return line
     }))
 
@@ -52,9 +56,6 @@ function tell(text) {
     pill.animate({ opacity: [1, 1, 0] }, 2500)
 }
 
-// only another name can be saved
-const checkName = () => button.disabled = input.value.trim() === input.defaultValue
-
 // name: the player's new name, or undefined to only look
 async function load(name) {
 
@@ -67,32 +68,53 @@ async function load(name) {
     const answer = (await ask({ top: true, name }))?.body
     if (turn !== asked) return // a later question knows better
 
-    if (!answer) return name ? tell('Chưa lưu được tên, thử lại nhé') : status.textContent = 'Chưa tải được bảng xếp hạng.'
+    if (!answer) return name ? tell('Lưu lỗi, thử lại nhé') : status.textContent = 'Chưa tải được bảng xếp hạng.'
 
+    const isTyping = document.activeElement === input
     rows = answer
+    if (name) isNaming = false
     show()
-
-    const mine = rows.find(row => row.is_me)
-    form.hidden = !mine
-    const isTyping = input.value !== (name ?? input.defaultValue)
-    input.defaultValue = mine?.name ?? ''
-    if (!isTyping) input.value = input.defaultValue
-    checkName()
+    if (isNaming && isTyping) input.focus() // it was moved to the new row
     if (name) tell('Đã lưu tên')
 
+}
+
+function startNaming() {
+    isNaming = true
+    input.value = rows.find(row => row.is_me).name ?? ''
+    show()
+    input.focus()
+}
+
+function open() {
+    // on the level being played, or just won
+    const now = [...document.querySelectorAll('.pips i')].findIndex(pip => pip.matches('.now, .won'))
+    levels[Math.max(0, now)].checked = true
+    isNaming = false
+    dialog.returnValue = ''
+    dialog.showModal()
+    show()
+}
+
+// after a win: the player's place on this level, if they have no name yet
+export async function getNamelessPlace(level) {
+    rows = (await ask({ top: true }))?.body || rows
+    return rows?.find(row => row.is_me && !row.name && row.level === level)?.place
+}
+
+export function askName() {
+    open()
+    startNaming()
 }
 
 for (const level of levels) level.addEventListener('change', show)
 
 document.getElementById('ranksButton').addEventListener('click', () => {
-    // opens on the level being played, or just won
-    const now = [...document.querySelectorAll('.pips i')].findIndex(pip => pip.matches('.now, .won'))
-    levels[Math.max(0, now)].checked = true
-    dialog.returnValue = ''
-    dialog.showModal()
-    show()
+    open()
     load()
 })
+
+rename.addEventListener('click', startNaming)
 
 // a tap outside closes it; the frame and the empty space inside are the dialog too
 const isOutside = ({ target, clientX: x, clientY: y }) => {
@@ -102,8 +124,6 @@ const isOutside = ({ target, clientX: x, clientY: y }) => {
 let startsOutside // selecting the name with the mouse may end outside
 dialog.addEventListener('pointerdown', e => startsOutside = isOutside(e))
 dialog.addEventListener('click', e => startsOutside && isOutside(e) && dialog.close())
-
-input.addEventListener('input', checkName)
 
 form.addEventListener('submit', e => {
     e.preventDefault()

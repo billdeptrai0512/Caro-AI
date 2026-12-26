@@ -1,4 +1,5 @@
 import { SIZE, MIDDLE } from './rules.js'
+import { sleep } from './player.js'
 
 let audio
 
@@ -183,8 +184,6 @@ export class Board {
 
     // counts the marks one by one, then resolves
     async highlightWinning(cells) {
-
-        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
         for (const [i, cell] of cells.entries()) {
 

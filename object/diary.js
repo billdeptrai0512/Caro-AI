@@ -10,7 +10,7 @@ export const isLocal = /localhost$|^127\./.test(location.hostname) // our own te
 // also what the referee knows this player by, so it stays between this browser and the server
 export const getPlayer = () => localStorage.player ??= crypto.randomUUID()
 
-// name: visit, shown (an ending banner), ad (it begins), watched (the ad is over), next (plays on)
+// name: visit, shown (an ending banner), next (plays on)
 // the referee notes start, win and lose: the server does not take those from here
 export function note(name, level, line) {
 

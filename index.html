@@ -18,20 +18,13 @@
     </div>
     <div class="ending-screen" id="winning">
         <div></div>
-        <button class="restartButton" id="winningButton"></button>
+        <button></button>
     </div>
     <div class="ending-screen" id="losing">
         <i></i><i></i><i></i><i></i><i></i><i></i>
         <div></div>
-        <button class="restartButton" id="losingButton"></button>
+        <button></button>
     </div>
-    <dialog id="break" aria-label="Quảng cáo">
-        <video muted playsinline preload="none">
-            <source src="./video/doc.mp4" type="video/mp4" media="(orientation: portrait)">
-            <source src="./video/ngang.mp4" type="video/mp4">
-        </video>
-        <p>Quảng cáo <b></b></p>
-    </dialog>
     <p id="message" role="status"></p>
     <div class="pips" role="img"><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
     <button id="ranksButton" aria-label="Bảng xếp hạng" title="Bảng xếp hạng">
@@ -55,11 +48,14 @@
             </table>
             <p role="status"></p>
         </div>
-        <form id="naming" hidden>
-            <input maxlength="20" required placeholder="Tên của bạn" aria-label="Tên của bạn, ai cũng thấy" autocomplete="nickname">
-            <button>Lưu tên</button>
+        <div hidden> <!-- ranks.js moves these into the player's own row -->
+            <button id="rename" title="Đổi tên"><span></span> <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.2V21h3.8L17.8 10 14 6.2zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0L15.2 5 19 8.8z"/></svg></button>
+            <form id="naming">
+                <input maxlength="20" required placeholder="Tên của bạn" aria-label="Tên của bạn, ai cũng thấy" autocomplete="nickname">
+                <button>Lưu</button>
+            </form>
             <output></output>
-        </form>
+        </div>
         <form method="dialog" id="replay" hidden><button></button></form>
     </dialog>
 </body>

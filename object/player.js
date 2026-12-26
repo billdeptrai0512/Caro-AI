@@ -10,7 +10,16 @@ let round  // undefined: the referee is not in this round
 const message = document.getElementById('message')
 export const say = text => message.textContent = text
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+// the same, with a button to answer
+export function offer(text, label, action) {
+    const button = document.createElement('button')
+    button.textContent = label
+    button.onclick = action
+    say(text)
+    message.append(button)
+}
+
+export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 // undefined when there is no answer, or only half of one
 export const ask = body => fetch(`${SERVER}/functions/v1/play`, {
@@ -55,7 +64,7 @@ export async function sendMove(cells, move, level, isWon) {
             return response.body.reply
         }
         if (response?.status === 409) return stop()
-        say('Mất kết nối, đang thử lại…')
+        say('Mất mạng, đang thử lại…')
         await sleep(1500)
     }
 
@@ -76,10 +85,6 @@ export async function sendMove(cells, move, level, isWon) {
 
 // the round went on in another tab: this one waits until the player takes it back
 function stop() {
-    const button = document.createElement('button')
-    button.textContent = 'Chơi ở đây'
-    button.onclick = () => location.reload()
-    say('Ván này đang mở ở tab khác. ')
-    message.append(button)
+    offer('Mở ở tab khác', 'Chơi ở đây', () => location.reload())
     return new Promise(() => {})
 }

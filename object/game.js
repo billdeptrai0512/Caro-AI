@@ -1,8 +1,7 @@
 import { Board, playSound } from "./board.js"
-import { preloadAd, showAd } from "./break.js"
 import { note } from "./diary.js"
-import { openRound, sendMove, say } from "./player.js"
-import { formatTime } from "./ranks.js"
+import { openRound, sendMove, say, offer, sleep } from "./player.js"
+import { formatTime, getNamelessPlace, askName } from "./ranks.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, findRow } from "./rules.js"
 
@@ -10,8 +9,7 @@ const pick = lines => lines[Math.floor(Math.random() * lines.length)]
 
 const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
-const winningButton = document.getElementById('winningButton')
-const losingButton = document.getElementById('losingButton')
+const message = document.getElementById('message')
 const pips = document.querySelectorAll('.pips i')
 
 // the thumb and the confetti burst out next to the banner, then take the place of the badge just won
@@ -25,6 +23,24 @@ function celebrate(pip) {
     pip.className = 'x won'
 }
 
+// opens Zalo to send this to a friend, the way Zalo's own share button does (sp.zalo.me/plugins/sdk.js)
+// also copied: iPhones hand over the link without the words, and a computer or a phone without Zalo has nothing to open
+async function challenge(level) {
+
+    const link = location.origin + location.pathname, words = level === pips.length ? 'trùm cuối' : `bot ở level ${level}`
+    const text = `Mình vừa thua ${words}. Thách bạn thắng được nó! ${link}`
+
+    const isCopied = await navigator.clipboard?.writeText(text).then(() => true, () => false)
+
+    if (/Android/.test(navigator.userAgent)) location.href = 'intent://zaloapp.com/#Intent;action=android.intent.action.SEND;'
+        + `type=text/plain;package=com.zing.zalo;S.android.intent.extra.TEXT=${encodeURIComponent(text)};end`
+    else if (/iPhone|iPad/.test(navigator.userAgent)) location.href = `zaloshareext://shareext?url=${encodeURIComponent(link)}&type=8&version=1`
+    else if (!isCopied) prompt('Copy lời nhắn này rồi gửi bạn bè:', text)
+
+    if (isCopied) say('Đã copy, dán gửi bạn nhé')
+
+}
+
 class Game {
 
     isOver = false
@@ -36,16 +52,16 @@ class Game {
 
         this.board = new Board(this)
 
-        winningButton.addEventListener('click', () => this.playOn())
+        winningScreen.querySelector('button').addEventListener('click', () => this.playOn())
 
-        // an ad, then the lost level again; level 1 is free, so newcomers are not scared off
-        losingButton.addEventListener('click', () => this.retry())
+        losingScreen.querySelector('button').addEventListener('click', () => this.playOn())
 
         // the leaderboard closes with the level to play, if one was picked there
         const ranks = document.getElementById('ranks')
         ranks.addEventListener('close', () => ranks.returnValue && this.play(+ranks.returnValue))
 
-        this.begin()
+        // a refresh keeps the marks
+        this.restart(true).then(() => note('visit', this.level))
 
         setInterval(() => this.isOver || this.showTime(), 250)
 
@@ -57,45 +73,20 @@ class Game {
         return pips[this.level - 1].firstChild.textContent = formatTime(Math.round(time / 1000))
     }
 
-    async begin() {
-
-        await this.restart(true) // a refresh keeps the marks
-
-        note('visit', this.level)
-
-        // a refresh does not skip the ad
-        if (localStorage.getItem('lost')) {
-            this.isOver = true
-            this.endGame('o', true) // noted before the refresh
-        }
-
-    }
-
-    async retry(chosen) {
-        if (this.level > 1) {
-            note('ad', ...this.ending)
-            await showAd()
-            note('watched', ...this.ending)
-        }
-        localStorage.removeItem('lost')
-        this.playOn(chosen)
-    }
-
     playOn(chosen) {
         if (!this.isOver) return // tapped twice
         note('next', ...this.ending)
         this.restart(false, chosen)
     }
 
-    // leaves this round for another level; that does not skip the ad after a loss
+    // leaves this round for another level
     async play(level) {
         if (this.startedAt && !this.isOver && !confirm('Bỏ ván đang chơi?')) return
         // a round that went on in another tab (its button is in the message) is not waited for
         const isBusy = () => !document.querySelector('#message button')
             && (this.board.isWaiting || this.isOver && !document.querySelector('.ending-screen.show'))
-        while (isBusy()) await new Promise(resolve => setTimeout(resolve, 100)) // the bot's answer belongs to this round
-        if (losingScreen.matches('.show')) this.retry(level)
-        else if (this.isOver) this.playOn(level)
+        while (isBusy()) await sleep(100) // the bot's answer belongs to this round
+        if (this.isOver) this.playOn(level)
         else this.restart(false, level)
     }
 
@@ -119,6 +110,7 @@ class Game {
         clearTimeout(slow)
 
         this.level = level
+        this.isCounted = isCounted
 
         // the levels won so far show their thumb and their time
         pips.forEach((pip, i) => {
@@ -130,13 +122,17 @@ class Game {
 
         pips[0].parentElement.ariaLabel = `Level ${this.level}`
 
-        if (moves.length) await new Promise(resolve => setTimeout(resolve, 500))
+        if (moves.length) await sleep(500)
 
         // the player is to move, so an odd number of marks means the bot began
         const own = moves.length % 2
-        this.notice = isCounted ? '' : 'Không có kết nối: ván này không được tính.' // stays all round
-        const opening = `${own ? 'Bot đi trước' : 'Lượt của bạn'}. Nối 5 quân là thắng`
-        say(this.notice || (moves.length > own ? '' : opening))
+        const opening = `${own ? 'Bot' : 'Bạn'} đi trước, nối 5 là thắng`
+        say(moves.length > own ? '' : opening)
+        if (!isCounted) {
+            const notice = 'Mất kết nối, ván không tính'
+            say(notice)
+            setTimeout(() => message.textContent === notice && say(opening), 3000) // unless something else was said
+        }
         moves.forEach((move, i) => this.board.displayMove(this.board.cells[move], i % 2 === own ? 'x' : 'o'))
         if (moves.length) this.board.reveal(this.board.cells[moves.at(-1)])
 
@@ -153,7 +149,7 @@ class Game {
         // the easy levels answer at once: a short pause makes it feel like somebody is thinking
         const [move] = await Promise.all([
             sendMove(cells, index, this.level, false),
-            new Promise(resolve => setTimeout(resolve, 500))
+            sleep(500)
         ])
 
         pip.classList.remove('thinking')
@@ -168,7 +164,16 @@ class Game {
 
     }
 
-    endGame(winner, isNoted = false) {
+    // the leaderboard shows this win: a good moment to ask for a name, once
+    async offerName(level) {
+        const place = await getNamelessPlace(level)
+        if (place && this.isOver) offer(`Hạng ${place} level ${level}!`, 'Đặt tên', () => {
+            say('')
+            askName()
+        })
+    }
+
+    endGame(winner) {
 
         let screen = winningScreen
         let title, label, notes
@@ -183,6 +188,7 @@ class Game {
             label = isLast ? 'Chơi lại' : 'Tiếp tục'
             notes = [523, 659, 784, 1047]
             this.level = isLast ? 1 : this.level + 1
+            if (this.isCounted) this.offerName(level)
 
         } else {
 
@@ -190,13 +196,14 @@ class Game {
             title = pick(TAUNTS[this.level - 1])
             label = 'Thử lại'
             notes = [392, 330, 262]
-            if (this.level > 1) preloadAd()
 
         }
 
         this.ending = [level, title]
-        say(this.notice)
-        if (!isNoted) note('shown', ...this.ending)
+        say('')
+        // newcomers try again first
+        if (winner === 'o' && level > 1) offer('Cay không?', 'Thách bạn bè', () => challenge(level))
+        note('shown', ...this.ending)
 
         screen.querySelector('div').textContent = title
 
@@ -223,7 +230,7 @@ class Game {
             if (mark === 'o') return
             // would it win without the bot's marks? then both ends are blocked; said until the next move
             const isBlocked = findRow(cells.map(cell => cell === OWN ? OWN : EMPTY), index)
-            say(isBlocked ? 'Bạn không thể thắng nếu bị chặn 2 đầu' : this.notice)
+            say(isBlocked ? 'Bị chặn 2 đầu, chưa thắng' : '')
             return this.playBot(cells, index)
         }
 
@@ -231,8 +238,7 @@ class Game {
 
         this.isOver = true
 
-        if (mark === 'o') localStorage.setItem('lost', true)
-        else {
+        if (mark === 'x') {
             this.times[this.level - 1] = time
             localStorage.setItem('times', JSON.stringify(this.times))
         }
