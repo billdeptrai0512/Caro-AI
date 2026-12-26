@@ -1,6 +1,6 @@
 import { Board, playSound } from "./board.js"
 import { note } from "./diary.js"
-import { openRound, sendMove, say, offer, sleep } from "./player.js"
+import { openRound, sendMove, isCounted, say, sayUncounted, offer, sleep } from "./player.js"
 import { formatTime, getNamelessPlace, askName } from "./ranks.js"
 import { WINS, FINAL_WINS, TAUNTS } from "./taunts.js"
 import { EMPTY, OWN, OPPONENT, findRow } from "./rules.js"
@@ -9,7 +9,6 @@ const pick = lines => lines[Math.floor(Math.random() * lines.length)]
 
 const winningScreen = document.getElementById('winning');
 const losingScreen = document.getElementById('losing');
-const message = document.getElementById('message')
 const pips = document.querySelectorAll('.pips i')
 
 // the thumb and the confetti burst out next to the banner, then take the place of the badge just won
@@ -106,11 +105,10 @@ class Game {
         say('')
         const slow = setTimeout(say, 500, 'Đang vào ván…')
 
-        const { level, moves, isCounted, elapsed } = await openRound(this.level, resume, chosen)
+        const { level, moves, elapsed } = await openRound(this.level, resume, chosen)
         clearTimeout(slow)
 
         this.level = level
-        this.isCounted = isCounted
 
         // the levels won so far show their thumb and their time
         pips.forEach((pip, i) => {
@@ -127,12 +125,8 @@ class Game {
         // the player is to move, so an odd number of marks means the bot began
         const own = moves.length % 2
         const opening = `${own ? 'Bot' : 'Bạn'} đi trước, nối 5 là thắng`
-        say(moves.length > own ? '' : opening)
-        if (!isCounted) {
-            const notice = 'Mất kết nối, ván không tính'
-            say(notice)
-            setTimeout(() => message.textContent === notice && say(opening), 3000) // unless something else was said
-        }
+        if (isCounted()) say(moves.length > own ? '' : opening)
+        else sayUncounted(opening)
         moves.forEach((move, i) => this.board.displayMove(this.board.cells[move], i % 2 === own ? 'x' : 'o'))
         if (moves.length) this.board.reveal(this.board.cells[moves.at(-1)])
 
@@ -188,7 +182,6 @@ class Game {
             label = isLast ? 'Chơi lại' : 'Tiếp tục'
             notes = [523, 659, 784, 1047]
             this.level = isLast ? 1 : this.level + 1
-            if (this.isCounted) this.offerName(level)
 
         } else {
 
@@ -201,6 +194,7 @@ class Game {
 
         this.ending = [level, title]
         say('')
+        if (winner === 'x') isCounted() ? this.offerName(level) : sayUncounted('')
         // newcomers try again first
         if (winner === 'o' && level > 1) offer('Cay không?', 'Thách bạn bè', () => challenge(level))
         note('shown', ...this.ending)

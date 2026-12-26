@@ -83,7 +83,7 @@ from diary where line is not null group by level, line order by level, percent d
 
 revoke all on days, levels, lines from anon, authenticated;
 
--- at most 300 calls a minute from one address, so nobody fills the tables with rubbish
+-- at most 1000 calls a minute from one address, so nobody fills the tables with rubbish
 -- not much lower: many phones on 4G share one address
 create unlogged table hits (
     address text primary key,
@@ -101,7 +101,7 @@ begin
         on conflict on constraint hits_pkey do update
         set calls = case when h.minute = now_minute then h.calls + 1 else 1 end, minute = now_minute
         returning h.calls into total;
-    if total > 300 then raise sqlstate 'PT429' using message = 'slow down'; end if; -- the API answers 429
+    if total > 1000 then raise sqlstate 'PT429' using message = 'slow down'; end if; -- the API answers 429
     -- addresses are not kept
     if total = 1 then
         delete from public.hits where ctid in

@@ -1,5 +1,5 @@
 // Talks to the referee (supabase/functions/play), who keeps the level and plays the bot.
-// When it is away as a round opens, the bot in this browser plays it, but that round does not count.
+// When it is away, the bot in this browser plays on, but that round does not count.
 
 import { SERVER, KEY, isLocal, getPlayer } from "./diary.js"
 import { getOpening } from "./rules.js"
@@ -7,8 +7,17 @@ import { getOpening } from "./rules.js"
 let worker // the bot of this browser, in its own thread so the page never freezes
 let round  // undefined: the referee is not in this round
 
+export const isCounted = () => !!round
+
 const message = document.getElementById('message')
 export const say = text => message.textContent = text
+
+// gone after a while, for the words that belong there, unless something else was said
+export function sayUncounted(next) {
+    const notice = 'Mất kết nối, ván không tính'
+    say(notice)
+    setTimeout(() => message.textContent === notice && say(next), 3000)
+}
 
 // the same, with a button to answer
 export function offer(text, label, action) {
@@ -41,14 +50,14 @@ export async function openRound(level, resume, chosen) {
             const opened = response.body
             round = opened.round
             localStorage.setItem('level', opened.level) // where to go on when the referee is away
-            return { ...opened, isCounted: true }
+            return opened
         }
         if (!response) break // not there
         await sleep(1000)
     }
 
     level = chosen ?? level
-    return { level, moves: getOpening(level), isCounted: false }
+    return { level, moves: getOpening(level) }
 }
 
 // cells: the board after this move, row after row. Resolves to the cell the bot picks, or undefined after a win
@@ -56,8 +65,8 @@ export async function sendMove(cells, move, level, isWon) {
 
     const said = message.textContent // the game's own words, back after a lost connection
 
-    // the referee keeps the round, so a lost connection only means waiting
-    while (round) {
+    // a short loss of connection only means waiting: the referee keeps the round
+    for (let tries = 4; round && tries; tries--) {
         const response = await ask({ round, turn: cells.filter(Boolean).length - 1, move })
         if (response?.body) {
             if (message.textContent !== said) say(said)
@@ -65,10 +74,15 @@ export async function sendMove(cells, move, level, isWon) {
         }
         if (response?.status === 409) return stop()
         say('Mất mạng, đang thử lại…')
-        await sleep(1500)
+        if (tries > 1) await sleep(3000)
     }
 
-    if (isWon) return
+    const isLost = round
+    round = undefined
+
+    if (isWon) return // the game says that it did not count
+
+    if (isLost) sayUncounted(said)
 
     if (!worker) {
         worker = new Worker(new URL('./engine.js', import.meta.url), { type: 'module' })
