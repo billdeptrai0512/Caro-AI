@@ -134,7 +134,7 @@ button {
     flex-wrap: wrap; /* a button goes below when there is no room next to the words */
     align-items: center;
     gap: 6px 12px;
-    place-self: end start;
+    place-self: end;
     max-width: calc(var(--cell-size) * 15 - 76px); /* not under the button; a percentage would widen the board's place */
     min-height: 44px; /* as tall as the button */
     padding: 6px 14px;
@@ -175,7 +175,7 @@ button {
 }
 
 #ranksButton {
-    place-self: end;
+    place-self: end start;
     width: 44px;
     height: 44px;
     padding: 10px;
